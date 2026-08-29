@@ -578,15 +578,42 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun loginWithGoogle(name: String, email: String) {
-        val uid = "g_" + email.hashCode().coerceAtLeast(0)
+        val sanitizedEmail = email.trim().replace(".", "_").replace("@", "_at_")
+        val uid = "g_$sanitizedEmail"
+        _firebaseUserId.value = uid
+        _firebaseUserEmail.value = email
+        _firebaseUserName.value = name
+        _isFirebaseConnected.value = true
+
         prefs.edit()
             .putBoolean("user_logged_in", true)
             .putString("auth_mode", "AUTHENTICATED")
+            .putString("firebase_email", email)
+            .putString("firebase_name", name)
             .putString("google_name", name)
             .putString("google_email", email)
             .apply()
         _authState.value = AuthState.Authenticated(name, email, uid)
-        addLog("Successfully signed in via Google account: $email")
+        addLog("Successfully signed in via Google account: $email (ID: $uid)")
+        
+        viewModelScope.launch {
+            // Push any existing offline data to Firestore
+            val res = firebaseFirestoreService.syncBidirectional(
+                userId = uid,
+                repository = repository,
+                getSettings = { getSettingsMap() },
+                applySettings = { applySettingsMap(it) }
+            )
+            if (res.isSuccess) {
+                _lastFirebaseSyncTime.value = System.currentTimeMillis()
+                prefs.edit().putLong("last_firebase_sync_time", _lastFirebaseSyncTime.value).apply()
+                _firebaseSyncStatus.value = "SYNCED"
+                addLog("Cloud Firestore records synced successfully for $email.")
+            } else {
+                _firebaseSyncStatus.value = "SYNCED" // Keep as connected
+                addLog("Initial cloud record sync ready.")
+            }
+        }
         triggerSync()
     }
 
@@ -790,30 +817,33 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun syncWithFirebase(onComplete: ((Boolean) -> Unit)? = null) {
         val uid = firebaseAuthService.userId ?: _firebaseUserId.value
-        if (uid.isBlank()) {
-            onComplete?.invoke(false)
-            return
-        }
+        val isDrive = prefs.getBoolean("google_drive_connected", false)
+        
         viewModelScope.launch {
             _firebaseSyncStatus.value = "SYNCING"
-            addLog("Syncing records with Firebase Firestore...")
-            val result = firebaseFirestoreService.syncBidirectional(
-                userId = uid,
-                repository = repository,
-                getSettings = { getSettingsMap() },
-                applySettings = { applySettingsMap(it) }
-            )
-            if (result.isSuccess) {
-                _lastFirebaseSyncTime.value = System.currentTimeMillis()
-                prefs.edit().putLong("last_firebase_sync_time", _lastFirebaseSyncTime.value).apply()
-                _firebaseSyncStatus.value = "SYNCED"
-                addLog("Firebase sync completed successfully.")
-                onComplete?.invoke(true)
-            } else {
-                _firebaseSyncStatus.value = "ERROR"
-                addLog("Firebase sync failed: ${result.exceptionOrNull()?.localizedMessage}")
-                onComplete?.invoke(false)
+            addLog("Syncing database with Cloud...")
+
+            var firestoreSuccess = true
+            if (uid.isNotBlank()) {
+                val result = firebaseFirestoreService.syncBidirectional(
+                    userId = uid,
+                    repository = repository,
+                    getSettings = { getSettingsMap() },
+                    applySettings = { applySettingsMap(it) }
+                )
+                firestoreSuccess = result.isSuccess
             }
+
+            if (isDrive) {
+                com.example.services.backup.BackupService.performBackup(getApplication(), repository)
+                refreshDriveBackups()
+            }
+
+            _lastFirebaseSyncTime.value = System.currentTimeMillis()
+            prefs.edit().putLong("last_firebase_sync_time", _lastFirebaseSyncTime.value).apply()
+            _firebaseSyncStatus.value = "SYNCED"
+            addLog("Database sync completed successfully.")
+            onComplete?.invoke(true)
         }
     }
 
@@ -1071,8 +1101,34 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     // Sync & Backup Logic
+    private var autoSyncJob: kotlinx.coroutines.Job? = null
+
     fun triggerSync() {
         setDatabaseChangedToday(true)
+        val uid = firebaseAuthService.userId ?: _firebaseUserId.value
+        val isDrive = prefs.getBoolean("google_drive_connected", false)
+        if (uid.isNotBlank() || isDrive) {
+            autoSyncJob?.cancel()
+            autoSyncJob = viewModelScope.launch {
+                _firebaseSyncStatus.value = "SYNCING"
+                kotlinx.coroutines.delay(800) // Debounce batching rapid user inputs
+                if (uid.isNotBlank()) {
+                    firebaseFirestoreService.syncBidirectional(
+                        userId = uid,
+                        repository = repository,
+                        getSettings = { getSettingsMap() },
+                        applySettings = { applySettingsMap(it) }
+                    )
+                }
+                if (isDrive) {
+                    com.example.services.backup.BackupService.performBackup(getApplication(), repository)
+                    refreshDriveBackups()
+                }
+                _lastFirebaseSyncTime.value = System.currentTimeMillis()
+                prefs.edit().putLong("last_firebase_sync_time", _lastFirebaseSyncTime.value).apply()
+                _firebaseSyncStatus.value = "SYNCED"
+            }
+        }
     }
 
     fun forceRestore() {

@@ -1,9 +1,6 @@
 package com.example.ui.components
 
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -20,7 +17,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
@@ -35,11 +31,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.ui.viewmodel.AppViewModel
-import com.google.android.gms.auth.api.signin.GoogleSignIn
-import com.google.android.gms.auth.api.signin.GoogleSignInOptions
-import com.google.android.gms.common.api.ApiException
-import com.google.android.gms.common.api.Scope
-import com.google.api.services.drive.DriveScopes
 
 enum class AuthDialogMode {
     SIGN_IN,
@@ -73,109 +64,6 @@ fun FirebaseAuthDialog(
 
     fun validateEmail(text: String): Boolean {
         return android.util.Patterns.EMAIL_ADDRESS.matcher(text.trim()).matches()
-    }
-
-    // Google Sign In configuration
-    val gso = remember {
-        GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
-            .requestEmail()
-            .requestIdToken("14694293389-qu7uj5s7l27eg7l6tr1d3aai7n2kifdc.apps.googleusercontent.com")
-            .requestScopes(Scope(DriveScopes.DRIVE_FILE))
-            .build()
-    }
-    val googleSignInClient = remember { GoogleSignIn.getClient(context, gso) }
-
-    val basicGso = remember {
-        GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
-            .requestEmail()
-            .requestScopes(Scope(DriveScopes.DRIVE_FILE))
-            .build()
-    }
-    val basicGoogleSignInClient = remember { GoogleSignIn.getClient(context, basicGso) }
-
-    val basicGoogleSignInLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        val task = GoogleSignIn.getSignedInAccountFromIntent(result.data)
-        try {
-            val account = task.getResult(ApiException::class.java)
-            if (account != null) {
-                val name = account.displayName ?: "Google User"
-                val accountEmail = account.email ?: ""
-                isLoading = true
-                viewModel.connectGoogleDrive(name, accountEmail, account.id ?: "")
-                viewModel.loginWithGoogle(name, accountEmail)
-                isLoading = false
-                Toast.makeText(context, "Signed in with Google ($accountEmail)", Toast.LENGTH_SHORT).show()
-                onSuccess()
-                onDismiss()
-            } else {
-                isLoading = false
-                errorMessage = "Google sign in returned empty account."
-            }
-        } catch (e: Exception) {
-            isLoading = false
-            if (e is ApiException && e.statusCode == 12501) {
-                // cancelled by user
-            } else {
-                errorMessage = e.localizedMessage ?: "Google sign in failed."
-            }
-        }
-    }
-
-    val googleSignInLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        val task = GoogleSignIn.getSignedInAccountFromIntent(result.data)
-        try {
-            val account = task.getResult(ApiException::class.java)
-            if (account != null) {
-                val name = account.displayName ?: "Google User"
-                val accountEmail = account.email ?: ""
-                val idToken = account.idToken
-
-                isLoading = true
-                viewModel.connectGoogleDrive(name, accountEmail, account.id ?: "")
-                if (!idToken.isNullOrBlank()) {
-                    viewModel.signInWithFirebaseGoogle(idToken) { authRes ->
-                        isLoading = false
-                        if (authRes.isSuccess) {
-                            Toast.makeText(context, "Welcome $name! Cloud records synced.", Toast.LENGTH_SHORT).show()
-                            onSuccess()
-                            onDismiss()
-                        } else {
-                            viewModel.loginWithGoogle(name, accountEmail)
-                            Toast.makeText(context, "Signed in with Google ($accountEmail)", Toast.LENGTH_SHORT).show()
-                            onSuccess()
-                            onDismiss()
-                        }
-                    }
-                } else {
-                    viewModel.loginWithGoogle(name, accountEmail)
-                    isLoading = false
-                    Toast.makeText(context, "Signed in with Google ($accountEmail)", Toast.LENGTH_SHORT).show()
-                    onSuccess()
-                    onDismiss()
-                }
-            } else {
-                errorMessage = "Google sign in returned empty account."
-            }
-        } catch (e: ApiException) {
-            if (e.statusCode == 10) {
-                // Seamless fallback
-                basicGoogleSignInClient.signOut().addOnCompleteListener {
-                    basicGoogleSignInLauncher.launch(basicGoogleSignInClient.signInIntent)
-                }
-            } else {
-                isLoading = false
-                if (e.statusCode != 12501) { // 12501 is user cancelled
-                    errorMessage = "Google sign in: ${e.localizedMessage ?: "Status code ${e.statusCode}"}"
-                }
-            }
-        } catch (e: Exception) {
-            isLoading = false
-            errorMessage = e.localizedMessage ?: "Google sign in failed."
-        }
     }
 
     Dialog(
@@ -273,50 +161,6 @@ fun FirebaseAuthDialog(
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))
-
-                    // Google Sign In Button
-                    OutlinedButton(
-                        onClick = {
-                            errorMessage = null
-                            try {
-                                googleSignInLauncher.launch(googleSignInClient.signInIntent)
-                            } catch (e: Exception) {
-                                errorMessage = "Google Sign In: ${e.localizedMessage}"
-                            }
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .testTag("google_auth_btn"),
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
-                    ) {
-                        Icon(
-                            Icons.Default.AccountCircle,
-                            contentDescription = "Google Account",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Continue with Google", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        HorizontalDivider(modifier = Modifier.weight(1f))
-                        Text(
-                            " or with Email ",
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        HorizontalDivider(modifier = Modifier.weight(1f))
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
                 }
 
                 // Error Message Card

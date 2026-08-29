@@ -6627,33 +6627,55 @@ fun SettingsScreen(viewModel: AppViewModel, rootNavController: NavController) {
 
                             Spacer(modifier = Modifier.height(12.dp))
 
-                            // Sync button
-                            Button(
-                                onClick = {
-                                    viewModel.syncWithFirebase { success ->
-                                        if (success) {
-                                            Toast.makeText(context, "Cloud database synchronized successfully!", Toast.LENGTH_SHORT).show()
-                                        } else {
-                                            Toast.makeText(context, "Sync failed. Please check internet connection.", Toast.LENGTH_LONG).show()
+                            // Automatic Real-Time Cloud Sync Status Indicator
+                            Surface(
+                                color = if (firebaseSyncStatus == "SYNCING") {
+                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
+                                } else {
+                                    Color(0xFFE8F5E9)
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    if (firebaseSyncStatus == "SYNCING") {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(16.dp),
+                                            color = MaterialTheme.colorScheme.primary,
+                                            strokeWidth = 2.dp
+                                        )
+                                        Spacer(modifier = Modifier.width(10.dp))
+                                        Text(
+                                            "Syncing changes to Cloud in background...",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                                        )
+                                    } else {
+                                        Icon(
+                                            Icons.Default.CloudDone,
+                                            contentDescription = "Auto Cloud Sync",
+                                            tint = Color(0xFF2E7D32),
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(10.dp))
+                                        Column {
+                                            Text(
+                                                "Automatic Cloud Sync Active",
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color(0xFF1B5E20)
+                                            )
+                                            Text(
+                                                "All changes, records & edits save automatically to the cloud.",
+                                                fontSize = 11.sp,
+                                                color = Color(0xFF2E7D32)
+                                            )
                                         }
                                     }
-                                },
-                                modifier = Modifier.fillMaxWidth().height(44.dp).testTag("sync_firebase_btn"),
-                                shape = RoundedCornerShape(10.dp),
-                                enabled = firebaseSyncStatus != "SYNCING"
-                            ) {
-                                if (firebaseSyncStatus == "SYNCING") {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(18.dp),
-                                        color = MaterialTheme.colorScheme.onPrimary,
-                                        strokeWidth = 2.dp
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Syncing with Cloud...", fontSize = 13.sp)
-                                } else {
-                                    Icon(Icons.Default.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Sync Database Now", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                 }
                             }
 
