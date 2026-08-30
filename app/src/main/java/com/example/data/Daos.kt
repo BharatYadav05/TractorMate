@@ -17,11 +17,23 @@ interface FarmerDao {
     @Update
     suspend fun updateFarmer(farmer: Farmer)
 
-    @Query("UPDATE farmers SET isDeleted = 1, syncStatus = 'DELETED', updatedAt = :timestamp WHERE id = :id")
-    suspend fun softDeleteFarmer(id: Long, timestamp: Long = System.currentTimeMillis())
+    @Query("DELETE FROM farmers WHERE id = :id")
+    suspend fun deleteFarmer(id: Long)
+
+    @Query("DELETE FROM fields WHERE farmerId = :farmerId")
+    suspend fun deleteFieldsForFarmer(farmerId: Long)
+
+    @Query("DELETE FROM work_entries WHERE farmerId = :farmerId")
+    suspend fun deleteWorkEntriesForFarmer(farmerId: Long)
+
+    @Query("DELETE FROM payments WHERE farmerId = :farmerId")
+    suspend fun deletePaymentsForFarmer(farmerId: Long)
     
-    @Query("SELECT * FROM farmers")
+    @Query("SELECT * FROM farmers WHERE isDeleted = 0")
     suspend fun getAllFarmersRaw(): List<Farmer>
+
+    @Query("DELETE FROM farmers")
+    suspend fun deleteAllFarmers()
 }
 
 @Dao
@@ -41,11 +53,14 @@ interface FieldDao {
     @Update
     suspend fun updateField(field: Field)
 
-    @Query("UPDATE fields SET isDeleted = 1, syncStatus = 'DELETED', updatedAt = :timestamp WHERE id = :id")
-    suspend fun softDeleteField(id: Long, timestamp: Long = System.currentTimeMillis())
+    @Query("DELETE FROM fields WHERE id = :id")
+    suspend fun deleteField(id: Long)
     
-    @Query("SELECT * FROM fields")
+    @Query("SELECT * FROM fields WHERE isDeleted = 0")
     suspend fun getAllFieldsRaw(): List<Field>
+
+    @Query("DELETE FROM fields")
+    suspend fun deleteAllFields()
 }
 
 @Dao
@@ -65,14 +80,17 @@ interface WorkEntryDao {
     @Update
     suspend fun updateWorkEntry(entry: WorkEntry)
 
-    @Query("UPDATE work_entries SET isDeleted = 1, syncStatus = 'DELETED', updatedAt = :timestamp WHERE id = :id")
-    suspend fun softDeleteWorkEntry(id: Long, timestamp: Long = System.currentTimeMillis())
+    @Query("DELETE FROM work_entries WHERE id = :id")
+    suspend fun deleteWorkEntry(id: Long)
     
-    @Query("SELECT * FROM work_entries")
+    @Query("SELECT * FROM work_entries WHERE isDeleted = 0")
     suspend fun getAllWorkEntriesRaw(): List<WorkEntry>
 
     @Query("SELECT MIN(date) FROM work_entries WHERE isDeleted = 0")
     suspend fun getMinDate(): Long?
+
+    @Query("DELETE FROM work_entries")
+    suspend fun deleteAllWorkEntries()
 }
 
 @Dao
@@ -92,14 +110,17 @@ interface PaymentDao {
     @Update
     suspend fun updatePayment(payment: Payment)
 
-    @Query("UPDATE payments SET isDeleted = 1, syncStatus = 'DELETED', updatedAt = :timestamp WHERE id = :id")
-    suspend fun softDeletePayment(id: Long, timestamp: Long = System.currentTimeMillis())
+    @Query("DELETE FROM payments WHERE id = :id")
+    suspend fun deletePayment(id: Long)
     
-    @Query("SELECT * FROM payments")
+    @Query("SELECT * FROM payments WHERE isDeleted = 0")
     suspend fun getAllPaymentsRaw(): List<Payment>
 
     @Query("SELECT MIN(date) FROM payments WHERE isDeleted = 0")
     suspend fun getMinDate(): Long?
+
+    @Query("DELETE FROM payments")
+    suspend fun deleteAllPayments()
 }
 
 @Dao
@@ -116,14 +137,17 @@ interface ExpenseDao {
     @Update
     suspend fun updateExpense(expense: Expense)
 
-    @Query("UPDATE expenses SET isDeleted = 1, syncStatus = 'DELETED', updatedAt = :timestamp WHERE id = :id")
-    suspend fun softDeleteExpense(id: Long, timestamp: Long = System.currentTimeMillis())
+    @Query("DELETE FROM expenses WHERE id = :id")
+    suspend fun deleteExpense(id: Long)
     
-    @Query("SELECT * FROM expenses")
+    @Query("SELECT * FROM expenses WHERE isDeleted = 0")
     suspend fun getAllExpensesRaw(): List<Expense>
 
     @Query("SELECT MIN(date) FROM expenses WHERE isDeleted = 0")
     suspend fun getMinDate(): Long?
+
+    @Query("DELETE FROM expenses")
+    suspend fun deleteAllExpenses()
 }
 
 @Dao
@@ -140,9 +164,13 @@ interface TractorDao {
     @Update
     suspend fun updateTractor(tractor: Tractor)
 
-    @Query("UPDATE tractors SET isDeleted = 1, syncStatus = 'DELETED', updatedAt = :timestamp WHERE id = :id")
-    suspend fun softDeleteTractor(id: Long, timestamp: Long = System.currentTimeMillis())
+    @Query("DELETE FROM tractors WHERE id = :id")
+    suspend fun deleteTractor(id: Long)
     
-    @Query("SELECT * FROM tractors")
+    @Query("SELECT * FROM tractors WHERE isDeleted = 0")
     suspend fun getAllTractorsRaw(): List<Tractor>
+
+    @Query("DELETE FROM tractors")
+    suspend fun deleteAllTractors()
 }
+

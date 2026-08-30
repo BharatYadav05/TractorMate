@@ -23,10 +23,10 @@ class FirebaseAuthService(private val context: Context? = null) {
                 context?.let { ctx ->
                     if (FirebaseApp.getApps(ctx).isEmpty()) {
                         val options = FirebaseOptions.Builder()
-                            .setApplicationId("1:14694293389:android:b1d1514514a580294aa7c4")
-                            .setApiKey("AIzaSyCf0pekvdqxRCOnT_Ip0mL48l-rniLgWcc")
-                            .setProjectId("tractormate-54881")
-                            .setStorageBucket("tractormate-54881.firebasestorage.app")
+                            .setApplicationId("1:934962375619:android:20ff1ec39c23a63b78ab76")
+                            .setApiKey("AIzaSyCxodaqCoLY_W3JZgH5zR61a9no-38rPxs")
+                            .setProjectId("tractormate65")
+                            .setStorageBucket("tractormate65.firebasestorage.app")
                             .build()
                         FirebaseApp.initializeApp(ctx, options)
                     }

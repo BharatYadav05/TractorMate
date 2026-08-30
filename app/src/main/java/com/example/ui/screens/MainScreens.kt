@@ -63,7 +63,6 @@ import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions
 import com.google.android.gms.common.api.Scope
 import com.google.android.gms.common.api.ApiException
-import com.google.api.services.drive.DriveScopes
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.app.Activity
@@ -349,11 +348,11 @@ fun OnboardingScreen(viewModel: AppViewModel, navController: NavController) {
         )
     }
 
-    // Load pre-filled/restored values if we navigate here after Google Drive restore
+    // Load pre-filled/restored values if we navigate here after cloud restore
     LaunchedEffect(Unit) {
         val savedName = viewModel.getUserName()
         val savedTractor = viewModel.getTractorName()
-        if (savedName.isNotEmpty() && viewModel.googleDriveConnected.value) {
+        if (savedName.isNotEmpty() && isFirebaseConnected) {
             ownerName = savedName
             tractorName = savedTractor
             isRestoringByBackup = true
@@ -365,60 +364,10 @@ fun OnboardingScreen(viewModel: AppViewModel, navController: NavController) {
     val gso = remember {
         GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
             .requestEmail()
-            .requestIdToken("14694293389-qu7uj5s7l27eg7l6tr1d3aai7n2kifdc.apps.googleusercontent.com")
-            .requestScopes(Scope(DriveScopes.DRIVE_FILE))
+            .requestIdToken("934962375619-j0lrp23ehh099vbc3jss5isdvrqajjit.apps.googleusercontent.com")
             .build()
     }
     val googleSignInClient = remember { GoogleSignIn.getClient(context, gso) }
-
-    val basicGso = remember {
-        GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
-            .requestEmail()
-            .requestScopes(Scope(DriveScopes.DRIVE_FILE))
-            .build()
-    }
-    val basicGoogleSignInClient = remember { GoogleSignIn.getClient(context, basicGso) }
-
-    val basicGoogleSignInLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        val data = result.data
-        val task = GoogleSignIn.getSignedInAccountFromIntent(data)
-        try {
-            val account = task.getResult(ApiException::class.java)
-            if (account != null) {
-                val name = account.displayName ?: "Google User"
-                val email = account.email ?: ""
-                ownerName = name
-                if (tractorName.isBlank()) {
-                    tractorName = "${name.split(" ").first()}'s Tractor"
-                }
-                viewModel.loginWithGoogle(name, email)
-                isCheckingBackup = true
-                viewModel.connectGoogleDrive(name, email, account.id ?: "") { restored ->
-                    isCheckingBackup = false
-                    if (restored) {
-                        viewModel.setSecurityPin("")
-                        viewModel.setOnboardingCompleted(false)
-                        isRestoringByBackup = true
-                        ownerName = viewModel.getUserName()
-                        tractorName = viewModel.getTractorName()
-                        coroutineScope.launch {
-                            regNumber = viewModel.getRestoredTractorRegNo()
-                        }
-                        Toast.makeText(context, "Welcome back! App data restored automatically.", Toast.LENGTH_LONG).show()
-                    } else {
-                        Toast.makeText(context, "Signed in as $email", Toast.LENGTH_SHORT).show()
-                    }
-                }
-            } else {
-                Toast.makeText(context, "Sign-in failed: Account is null", Toast.LENGTH_LONG).show()
-            }
-        } catch (e: Exception) {
-            e.printStackTrace()
-            Toast.makeText(context, "Sign-in failed: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
-        }
-    }
 
     val googleSignInLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -440,6 +389,13 @@ fun OnboardingScreen(viewModel: AppViewModel, navController: NavController) {
                     viewModel.signInWithFirebaseGoogle(idToken) { authRes ->
                         if (authRes.isSuccess) {
                             Toast.makeText(context, "Welcome $name! Signed in with Google.", Toast.LENGTH_SHORT).show()
+                            val restoredName = viewModel.getUserName()
+                            val restoredTractor = viewModel.getTractorName()
+                            if (restoredName.isNotBlank()) {
+                                ownerName = restoredName
+                                tractorName = restoredTractor
+                                isRestoringByBackup = true
+                            }
                         } else {
                             viewModel.loginWithGoogle(name, email)
                         }
@@ -447,33 +403,12 @@ fun OnboardingScreen(viewModel: AppViewModel, navController: NavController) {
                 } else {
                     viewModel.loginWithGoogle(name, email)
                 }
-
-                isCheckingBackup = true
-                viewModel.connectGoogleDrive(name, email, account.id ?: "") { restored ->
-                    isCheckingBackup = false
-                    if (restored) {
-                        viewModel.setSecurityPin("")
-                        viewModel.setOnboardingCompleted(false)
-                        isRestoringByBackup = true
-                        ownerName = viewModel.getUserName()
-                        tractorName = viewModel.getTractorName()
-                        coroutineScope.launch {
-                            regNumber = viewModel.getRestoredTractorRegNo()
-                        }
-                        Toast.makeText(context, "Welcome back! App data restored automatically.", Toast.LENGTH_LONG).show()
-                    }
-                }
             } else {
                 Toast.makeText(context, "Sign-in failed: Account is null", Toast.LENGTH_LONG).show()
             }
         } catch (e: ApiException) {
             e.printStackTrace()
-            if (e.statusCode == 10) {
-                // Seamlessly fall back to basic Google Sign In so the user is never blocked
-                basicGoogleSignInClient.signOut().addOnCompleteListener {
-                    basicGoogleSignInLauncher.launch(basicGoogleSignInClient.signInIntent)
-                }
-            } else if (e.statusCode != 12501) {
+            if (e.statusCode != 12501) {
                 val statusMsg = when (e.statusCode) {
                     7 -> "Network Error (Please check internet connection)"
                     else -> "Error code: ${e.statusCode} - ${e.localizedMessage}"
@@ -523,26 +458,6 @@ fun OnboardingScreen(viewModel: AppViewModel, navController: NavController) {
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        if (isCheckingBackup) {
-            androidx.compose.ui.window.Dialog(onDismissRequest = {}) {
-                Box(
-                    modifier = Modifier
-                        .size(140.dp)
-                        .background(MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(16.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                        modifier = Modifier.padding(16.dp)
-                    ) {
-                        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Text("Checking Drive...", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                    }
-                }
-            }
-        }
 
         Column(
             modifier = Modifier
@@ -645,10 +560,8 @@ fun OnboardingScreen(viewModel: AppViewModel, navController: NavController) {
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                val googleDriveConnected by viewModel.googleDriveConnected.collectAsState()
-                val googleDriveEmail by viewModel.googleDriveAccountEmail.collectAsState()
-                val isUserSignedIn = isFirebaseConnected || googleDriveConnected
-                val userDisplayEmail = if (firebaseUserEmail.isNotBlank()) firebaseUserEmail else googleDriveEmail
+                val isUserSignedIn = isFirebaseConnected
+                val userDisplayEmail = firebaseUserEmail
                 val userDisplayName = if (firebaseUserName.isNotBlank()) firebaseUserName else ownerName
 
                 if (isUserSignedIn) {
@@ -836,12 +749,12 @@ fun OnboardingScreen(viewModel: AppViewModel, navController: NavController) {
                                     viewModel.addTractor(tractorName, "Standard Model", regNumber.ifBlank { "Registered" })
                                 }
                                 
-                                if (viewModel.googleDriveConnected.value) {
-                                    // Already logged in via Google, keep auth state and set logged_in true
+                                if (isFirebaseConnected) {
+                                    // Already logged in via Google/Email, set logged_in true
                                     val sharedPrefs = context.getSharedPreferences("tractor_prefs", android.content.Context.MODE_PRIVATE)
                                     sharedPrefs.edit().putBoolean("user_logged_in", true).apply()
                                 } else {
-                                    // Automatically login as guest so they enter dashboard
+                                    // Automatically login as guest (local-only mode) so they enter dashboard
                                     viewModel.loginAsGuest()
                                 }
 
@@ -1508,112 +1421,207 @@ fun MainScaffold(viewModel: AppViewModel, rootNavController: NavController) {
         )
     }
 
-    Scaffold(
-        floatingActionButton = {
-            val navBackStackEntry by navController.currentBackStackEntryAsState()
-            val currentRoute = navBackStackEntry?.destination?.route
-            if (currentRoute == Routes.HOME || currentRoute == Routes.FARMERS) {
-                FloatingActionButton(
-                    onClick = {
-                        currentAddTab = 1 // Work Entry Tab
-                        navController.navigate(Routes.ADD) {
-                            popUpTo(Routes.HOME) { saveState = true }
-                            launchSingleTop = true
-                        }
-                    },
-                    shape = CircleShape,
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.testTag("fab_record_work")
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Add,
-                        contentDescription = "Record Work",
-                        modifier = Modifier.size(28.dp)
-                    )
-                }
-            }
-        },
-        bottomBar = {
-            NavigationBar(
-                modifier = Modifier.navigationBarsPadding(),
-                containerColor = MaterialTheme.colorScheme.surface,
-                tonalElevation = 8.dp
-            ) {
+    val isNetworkOnline by viewModel.isNetworkOnline.collectAsState()
+    val isCrudLoading by viewModel.isCrudLoading.collectAsState()
+    val crudLoadingMessage by viewModel.crudLoadingMessage.collectAsState()
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            floatingActionButton = {
                 val navBackStackEntry by navController.currentBackStackEntryAsState()
                 val currentRoute = navBackStackEntry?.destination?.route
-
-                val items = listOf(
-                    BottomNavItem("Home", Routes.HOME, Icons.Default.Home, Icons.Outlined.Home),
-                    BottomNavItem("Farmers", Routes.FARMERS, Icons.Default.People, Icons.Outlined.People),
-                    BottomNavItem("Add New", Routes.ADD, Icons.Default.AddCircle, Icons.Outlined.AddCircle),
-                    BottomNavItem("Reports", Routes.REPORTS, Icons.AutoMirrored.Filled.List, Icons.AutoMirrored.Outlined.List),
-                    BottomNavItem("Settings", Routes.SETTINGS, Icons.Default.Settings, Icons.Outlined.Settings)
-                )
-
-                items.forEach { item ->
-                    val isSelected = currentRoute == item.route
-                    NavigationBarItem(
-                        selected = isSelected,
+                if (currentRoute == Routes.HOME || currentRoute == Routes.FARMERS) {
+                    FloatingActionButton(
                         onClick = {
-                            if (currentRoute != item.route) {
-                                navController.navigate(item.route) {
-                                    popUpTo(navController.graph.findStartDestination().id) {
-                                        saveState = true
-                                    }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
+                            currentAddTab = 1 // Work Entry Tab
+                            navController.navigate(Routes.ADD) {
+                                popUpTo(Routes.HOME) { saveState = true }
+                                launchSingleTop = true
                             }
                         },
-                        icon = {
-                            Icon(
-                                imageVector = if (isSelected) item.selectedIcon else item.unselectedIcon,
-                                contentDescription = item.title,
-                                tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        },
-                        label = {
-                            Text(
-                                text = item.title,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                fontSize = 11.sp
-                            )
-                        },
-                        modifier = Modifier.testTag("nav_${item.route}")
+                        shape = CircleShape,
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.testTag("fab_record_work")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = "Record Work",
+                            modifier = Modifier.size(28.dp)
+                        )
+                    }
+                }
+            },
+            bottomBar = {
+                NavigationBar(
+                    modifier = Modifier.navigationBarsPadding(),
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    tonalElevation = 8.dp
+                ) {
+                    val navBackStackEntry by navController.currentBackStackEntryAsState()
+                    val currentRoute = navBackStackEntry?.destination?.route
+
+                    val items = listOf(
+                        BottomNavItem("Home", Routes.HOME, Icons.Default.Home, Icons.Outlined.Home),
+                        BottomNavItem("Farmers", Routes.FARMERS, Icons.Default.People, Icons.Outlined.People),
+                        BottomNavItem("Add New", Routes.ADD, Icons.Default.AddCircle, Icons.Outlined.AddCircle),
+                        BottomNavItem("Reports", Routes.REPORTS, Icons.AutoMirrored.Filled.List, Icons.AutoMirrored.Outlined.List),
+                        BottomNavItem("Settings", Routes.SETTINGS, Icons.Default.Settings, Icons.Outlined.Settings)
                     )
+
+                    items.forEach { item ->
+                        val isSelected = currentRoute == item.route
+                        NavigationBarItem(
+                            selected = isSelected,
+                            onClick = {
+                                if (currentRoute != item.route) {
+                                    navController.navigate(item.route) {
+                                        popUpTo(navController.graph.findStartDestination().id) {
+                                            saveState = true
+                                        }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                }
+                            },
+                            icon = {
+                                Icon(
+                                    imageVector = if (isSelected) item.selectedIcon else item.unselectedIcon,
+                                    contentDescription = item.title,
+                                    tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            },
+                            label = {
+                                Text(
+                                    text = item.title,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                    fontSize = 11.sp
+                                )
+                            },
+                            modifier = Modifier.testTag("nav_${item.route}")
+                        )
+                    }
+                }
+            }
+        ) { innerPadding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                // Offline notification banner with animated visibility
+                AnimatedVisibility(
+                    visible = !isNetworkOnline,
+                    enter = expandVertically() + fadeIn(),
+                    exit = shrinkVertically() + fadeOut()
+                ) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("no_internet_banner")
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.CloudOff,
+                                contentDescription = "Offline Mode",
+                                modifier = Modifier.size(20.dp),
+                                tint = MaterialTheme.colorScheme.error
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "No Internet Connection",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                                Text(
+                                    text = "You are offline. Any entries or edits you make are saved on your phone and will update automatically once online.",
+                                    fontSize = 11.sp,
+                                    lineHeight = 14.sp
+                                )
+                            }
+                        }
+                    }
+                }
+
+                NavHost(
+                    navController = navController,
+                    startDestination = Routes.HOME,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .weight(1f)
+                ) {
+                    composable(Routes.HOME) {
+                        DashboardScreen(
+                            viewModel = viewModel,
+                            onQuickAction = { tabId ->
+                                currentAddTab = tabId
+                                navController.navigate(Routes.ADD) {
+                                    popUpTo(Routes.HOME) { saveState = true }
+                                    launchSingleTop = true
+                                }
+                            }
+                        )
+                    }
+                    composable(Routes.FARMERS) {
+                        FarmersScreen(viewModel)
+                    }
+                    composable(Routes.ADD) {
+                        AddScreen(viewModel, initialTab = currentAddTab)
+                    }
+                    composable(Routes.REPORTS) {
+                        ReportsScreen(viewModel)
+                    }
+                    composable(Routes.SETTINGS) {
+                        SettingsScreen(viewModel, rootNavController)
+                    }
                 }
             }
         }
-    ) { innerPadding ->
-        NavHost(
-            navController = navController,
-            startDestination = Routes.HOME,
-            modifier = Modifier.padding(innerPadding)
-        ) {
-            composable(Routes.HOME) {
-                DashboardScreen(
-                    viewModel = viewModel,
-                    onQuickAction = { tabId ->
-                        currentAddTab = tabId
-                        navController.navigate(Routes.ADD) {
-                            popUpTo(Routes.HOME) { saveState = true }
-                            launchSingleTop = true
-                        }
+
+        // Global Visual Loading Indicator for CRUD operations
+        if (isCrudLoading) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.45f))
+                    .zIndex(99f)
+                    .clickable(enabled = false, onClick = {}), // Prevent accidental clicks/duplicate requests during sync
+                contentAlignment = Alignment.Center
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    tonalElevation = 8.dp,
+                    shadowElevation = 10.dp,
+                    modifier = Modifier.padding(24.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(28.dp),
+                            color = MaterialTheme.colorScheme.primary,
+                            strokeWidth = 3.dp
+                        )
+                        Text(
+                            text = crudLoadingMessage.ifBlank { "Saving..." },
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 16.sp,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
                     }
-                )
-            }
-            composable(Routes.FARMERS) {
-                FarmersScreen(viewModel)
-            }
-            composable(Routes.ADD) {
-                AddScreen(viewModel, initialTab = currentAddTab)
-            }
-            composable(Routes.REPORTS) {
-                ReportsScreen(viewModel)
-            }
-            composable(Routes.SETTINGS) {
-                SettingsScreen(viewModel, rootNavController)
+                }
             }
         }
     }
@@ -3453,13 +3461,13 @@ fun AddTractorForm(viewModel: AppViewModel) {
                         }
                         
                         Text(
-                            text = if (tractor.syncStatus == "SYNCED") "Synced with Cloud" else "Saved",
+                            text = "Saved",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium,
-                            color = if (tractor.syncStatus == "SYNCED") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
+                            color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier
                                 .background(
-                                    if (tractor.syncStatus == "SYNCED") MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.secondaryContainer,
+                                    MaterialTheme.colorScheme.primaryContainer,
                                     RoundedCornerShape(8.dp)
                                 )
                                 .padding(horizontal = 8.dp, vertical = 4.dp)
@@ -4086,7 +4094,7 @@ fun AddWorkEntryForm(viewModel: AppViewModel, onAddNewFarmer: () -> Unit = {}) {
                             tractorId = selectedTractorId ?: 0L,
                             notes = finalNotes
                         )
-                        Toast.makeText(context, "Work record compiled successfully", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, "Work recorded successfully!", Toast.LENGTH_SHORT).show()
                         bighaInput = ""
                         bissaInput = ""
                         rateInput = ""
@@ -4347,7 +4355,7 @@ fun AddPaymentForm(viewModel: AppViewModel, onAddNewFarmer: () -> Unit = {}) {
                             method = paymentMethod,
                             notes = notes
                         )
-                        Toast.makeText(context, "Payment ledger recorded successfully!", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, "Payment recorded successfully!", Toast.LENGTH_SHORT).show()
                         amountInput = ""
                         notes = ""
                         selectedFarmerId = null
@@ -4430,7 +4438,8 @@ fun AddExpenseForm(viewModel: AppViewModel) {
                         amount = dAmt,
                         notes = notes
                     )
-                    Toast.makeText(context, "Saved Expense entry: ₹$dAmt", Toast.LENGTH_SHORT).show()
+                    val displayAmt = if (dAmt % 1.0 == 0.0) dAmt.toLong().toString() else String.format(Locale.getDefault(), "%.2f", dAmt)
+                    Toast.makeText(context, "Saved Expense : ₹$displayAmt", Toast.LENGTH_SHORT).show()
                     amountInput = ""
                     notes = ""
                 }
@@ -5455,78 +5464,7 @@ fun SettingsScreen(viewModel: AppViewModel, rootNavController: NavController) {
 
     val context = LocalContext.current
 
-    var tempExportedFile by remember { mutableStateOf<File?>(null) }
-    var showRestoreConfirmDialog by remember { mutableStateOf<Uri?>(null) }
-
-    val exportLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/octet-stream")
-    ) { uri: Uri? ->
-        if (uri != null && tempExportedFile != null) {
-            try {
-                context.contentResolver.openOutputStream(uri)?.use { output ->
-                    tempExportedFile?.inputStream()?.use { input ->
-                        input.copyTo(output)
-                    }
-                }
-                Toast.makeText(context, "Backup exported successfully!", Toast.LENGTH_LONG).show()
-            } catch (e: Exception) {
-                e.printStackTrace()
-                Toast.makeText(context, "Failed to save file: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
-            } finally {
-                tempExportedFile?.delete()
-                tempExportedFile = null
-            }
-        } else {
-            tempExportedFile?.delete()
-            tempExportedFile = null
-        }
-    }
-
-    val restoreLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri: Uri? ->
-        if (uri != null) {
-            showRestoreConfirmDialog = uri
-        }
-    }
-
     val prefTrigger by viewModel.preferencesUpdatedTrigger.collectAsState()
-
-    val localAutoBackupEnabled by viewModel.localAutoBackupEnabled.collectAsState()
-    val localBackupFolderUri by viewModel.localBackupFolderUri.collectAsState()
-    val localLastBackupTime by viewModel.localLastBackupTime.collectAsState()
-    val localLastBackupSize by viewModel.localLastBackupSize.collectAsState()
-
-    val googleDriveConnected by viewModel.googleDriveConnected.collectAsState()
-    val googleDriveAccountEmail by viewModel.googleDriveAccountEmail.collectAsState()
-    val googleDriveAccountName by viewModel.googleDriveAccountName.collectAsState()
-    val googleDriveLastBackupTime by viewModel.googleDriveLastBackupTime.collectAsState()
-    val googleDriveLastBackupSize by viewModel.googleDriveLastBackupSize.collectAsState()
-    val autoBackupEnabled by viewModel.autoBackupEnabled.collectAsState()
-    val driveBackupsList by viewModel.driveBackupsList.collectAsState()
-    val isBackupInProgress by viewModel.isBackupInProgress.collectAsState()
-    val isRestoreInProgress by viewModel.isRestoreInProgress.collectAsState()
-
-    LaunchedEffect(googleDriveConnected) {
-        if (googleDriveConnected) {
-            viewModel.refreshDriveBackups()
-        }
-    }
-
-    val folderPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocumentTree()
-    ) { uri: Uri? ->
-        if (uri != null) {
-            try {
-                val takeFlags: Int = Intent.FLAG_GRANT_READ_URI_PERMISSION or
-                        Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                context.contentResolver.takePersistableUriPermission(uri, takeFlags)
-                viewModel.setLocalBackupFolderUri(uri.toString())
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
-        }
-    }
 
     var defaultCultivatorInput by remember(prefTrigger) {
         val rate = viewModel.getDefaultRateCultivator()
@@ -5551,6 +5489,7 @@ fun SettingsScreen(viewModel: AppViewModel, rootNavController: NavController) {
 
     var showAuthDialog by remember { mutableStateOf(false) }
     var authDialogMode by remember { mutableStateOf(AuthDialogMode.SIGN_IN) }
+    var showAccountConflictDialogForEmail by remember { mutableStateOf<String?>(null) }
 
     val tractors by viewModel.rawTractors.collectAsState(initial = emptyList())
     var showEditTractorDialog by remember { mutableStateOf<Tractor?>(null) }
@@ -5569,6 +5508,48 @@ fun SettingsScreen(viewModel: AppViewModel, rootNavController: NavController) {
         } else {
             action()
         }
+    }
+
+    if (showAccountConflictDialogForEmail != null) {
+        val conflictEmail = showAccountConflictDialogForEmail ?: ""
+        AlertDialog(
+            onDismissRequest = { showAccountConflictDialogForEmail = null },
+            icon = {
+                Icon(
+                    Icons.Default.Warning,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.size(32.dp)
+                )
+            },
+            title = {
+                Text(
+                    "Account Already Has Records",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp,
+                    textAlign = TextAlign.Center
+                )
+            },
+            text = {
+                Text(
+                    "The Google account ($conflictEmail) already contains records online. Please choose another Google account so your current records are not mixed up.",
+                    fontSize = 14.sp,
+                    lineHeight = 20.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showAccountConflictDialogForEmail = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("OK", fontWeight = FontWeight.Bold)
+                }
+            }
+        )
     }
 
     if (showAuthDialog) {
@@ -5670,52 +5651,6 @@ fun SettingsScreen(viewModel: AppViewModel, rootNavController: NavController) {
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     Text("Cancel", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-        )
-    }
-
-    if (showRestoreConfirmDialog != null) {
-        AlertDialog(
-            onDismissRequest = { showRestoreConfirmDialog = null },
-            title = { Text("Restore Database Backup?", fontWeight = FontWeight.Bold) },
-            text = { Text("Warning: Restoring a backup will completely overwrite your current database. All existing data in the app will be replaced. This action cannot be undone. Are you sure you want to proceed?") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val uriToRestore = showRestoreConfirmDialog
-                        showRestoreConfirmDialog = null
-                        if (uriToRestore != null) {
-                            runWithPinCheck {
-                                val tempFile = File(context.cacheDir, "temp_restore.db.enc")
-                                try {
-                                    context.contentResolver.openInputStream(uriToRestore)?.use { input ->
-                                        tempFile.outputStream().use { output ->
-                                            input.copyTo(output)
-                                        }
-                                    }
-                                    viewModel.restoreLocalBackup(context, tempFile) { restoreResult ->
-                                        tempFile.delete()
-                                        if (restoreResult.isSuccess) {
-                                            Toast.makeText(context, "Database restored successfully!", Toast.LENGTH_LONG).show()
-                                        } else {
-                                            Toast.makeText(context, "Restore failed: ${restoreResult.exceptionOrNull()?.message}", Toast.LENGTH_LONG).show()
-                                        }
-                                    }
-                                } catch (e: Exception) {
-                                    e.printStackTrace()
-                                    Toast.makeText(context, "Failed to read selected file", Toast.LENGTH_SHORT).show()
-                                }
-                            }
-                        }
-                    }
-                ) {
-                    Text("Restore", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showRestoreConfirmDialog = null }) {
-                    Text("Cancel")
                 }
             }
         )
@@ -6214,244 +6149,21 @@ fun SettingsScreen(viewModel: AppViewModel, rootNavController: NavController) {
                 }
             }
 
-            // Database Backup & Restore block
+            // Account & Online Backup block
             item {
-                var backupExpanded by remember { mutableStateOf(false) }
-                Card(
-                    modifier = Modifier.fillMaxWidth().testTag("backup_restore_card"),
-                    shape = RoundedCornerShape(16.dp)
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { backupExpanded = !backupExpanded }
-                                .testTag("backup_restore_header"),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    Icons.Default.Backup,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Text(
-                                    "Database Backup & Restore",
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 15.sp
-                                )
-                            }
-                            Icon(
-                                imageVector = if (backupExpanded) Icons.Default.ArrowDropUp else Icons.Default.ArrowDropDown,
-                                contentDescription = "Toggle Backup & Restore",
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        }
-
-                        if (backupExpanded) {
-                            Spacer(modifier = Modifier.height(16.dp))
-
-                            // Local Auto Backup Section
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "Auto Backup to Local Folder",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 14.sp,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Text(
-                                        text = "Saves an encrypted copy of your data locally when exiting or backgrounding the app.",
-                                        fontSize = 12.sp,
-                                        color = Color.Gray
-                                    )
-                                }
-                                Switch(
-                                    checked = localAutoBackupEnabled,
-                                    onCheckedChange = { viewModel.setLocalAutoBackupEnabled(it) },
-                                    modifier = Modifier.testTag("local_auto_backup_switch")
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.height(12.dp))
-
-                            // Custom folder display name and picker
-                            val folderDisplayName = remember(localBackupFolderUri) {
-                                if (localBackupFolderUri.isNotEmpty()) {
-                                    try {
-                                        val uri = Uri.parse(localBackupFolderUri)
-                                        val docFile = androidx.documentfile.provider.DocumentFile.fromTreeUri(context, uri)
-                                        docFile?.name ?: uri.lastPathSegment ?: "Custom Selected Folder"
-                                    } catch (e: Exception) {
-                                        "Custom Selected Folder"
-                                    }
-                                } else {
-                                    "No folder selected"
-                                }
-                            }
-
-                            OutlinedButton(
-                                onClick = { folderPickerLauncher.launch(null) },
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.fillMaxWidth().testTag("select_backup_folder_btn")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Folder,
-                                    contentDescription = "Select Folder",
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(if (localBackupFolderUri.isEmpty()) "Select Backup Folder" else "Change Backup Folder")
-                            }
-
-                            Spacer(modifier = Modifier.height(12.dp))
-
-                            // Details of the Auto Backup status
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                            ) {
-                                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Column {
-                                        Text("Folder Path / Name: ", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
-                                        if (localBackupFolderUri.isEmpty()) {
-                                            Text(
-                                                text = "⚠️ No folder selected. Auto backup will be disabled until you choose a folder.",
-                                                fontSize = 11.sp,
-                                                color = MaterialTheme.colorScheme.error,
-                                                fontWeight = FontWeight.Medium
-                                            )
-                                        } else {
-                                            Text(
-                                                text = folderDisplayName,
-                                                fontSize = 11.sp,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                    }
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    Row {
-                                        Text("Last Backup: ", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
-                                        val backupTimeText = if (localLastBackupTime > 0) {
-                                            SimpleDateFormat("dd-MMM-yyyy hh:mm a", Locale.getDefault()).format(Date(localLastBackupTime))
-                                        } else {
-                                            "Never (Exiting or backgrounding the app triggers backup)"
-                                        }
-                                        Text(
-                                            text = "$backupTimeText (${localLastBackupSize})",
-                                            fontSize = 11.sp,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.height(20.dp))
-                            androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.12f))
-                            Spacer(modifier = Modifier.height(16.dp))
-                            
-                            Text(
-                                text = "Manual Database Export & Restore",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Spacer(modifier = Modifier.height(12.dp))
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                Button(
-                                    onClick = {
-                                        viewModel.exportLocalBackup(context) { result ->
-                                            if (result.isSuccess) {
-                                                tempExportedFile = result.getOrNull()
-                                                exportLauncher.launch("TractorMate_Backup_${SimpleDateFormat("yyyy-MM-dd_HH-mm", Locale.getDefault()).format(Date())}.db.enc")
-                                            } else {
-                                                Toast.makeText(context, "Backup failed: ${result.exceptionOrNull()?.message}", Toast.LENGTH_LONG).show()
-                                            }
-                                        }
-                                    },
-                                    modifier = Modifier.weight(1f).height(48.dp).testTag("export_db_btn"),
-                                    shape = RoundedCornerShape(12.dp)
-                                ) {
-                                    Icon(Icons.Default.Upload, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Export", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                }
-
-                                OutlinedButton(
-                                    onClick = {
-                                        restoreLauncher.launch(arrayOf("application/octet-stream", "*/*"))
-                                    },
-                                    modifier = Modifier.weight(1f).height(48.dp).testTag("restore_db_btn"),
-                                    shape = RoundedCornerShape(12.dp),
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
-                                ) {
-                                    Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Restore", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Unified Cloud Sync & Backup item
-            item {
-                var cloudBackupExpanded by remember { mutableStateOf(false) }
-                val isUserCloudConnected = isFirebaseConnected || googleDriveConnected
-                val displayEmail = if (firebaseUserEmail.isNotBlank()) firebaseUserEmail else googleDriveAccountEmail
-                val displayName = if (firebaseUserName.isNotBlank()) firebaseUserName else googleDriveAccountName
+                val isUserCloudConnected = isFirebaseConnected
+                val displayEmail = firebaseUserEmail
+                val displayName = firebaseUserName
+                val authProviderType = viewModel.getAuthProviderType()
 
                 // Unified Google Sign In for Settings
                 val gso = remember {
                     GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
                         .requestEmail()
-                        .requestIdToken("14694293389-qu7uj5s7l27eg7l6tr1d3aai7n2kifdc.apps.googleusercontent.com")
-                        .requestScopes(Scope(DriveScopes.DRIVE_FILE))
+                        .requestIdToken("934962375619-j0lrp23ehh099vbc3jss5isdvrqajjit.apps.googleusercontent.com")
                         .build()
                 }
                 val googleSignInClient = remember { GoogleSignIn.getClient(context, gso) }
-
-                val basicGso = remember {
-                    GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
-                        .requestEmail()
-                        .requestScopes(Scope(DriveScopes.DRIVE_FILE))
-                        .build()
-                }
-                val basicGoogleSignInClient = remember { GoogleSignIn.getClient(context, basicGso) }
-
-                val basicGoogleSignInLauncher = rememberLauncherForActivityResult(
-                    contract = ActivityResultContracts.StartActivityForResult()
-                ) { result ->
-                    val data = result.data
-                    val task = GoogleSignIn.getSignedInAccountFromIntent(data)
-                    try {
-                        val account = task.getResult(ApiException::class.java)
-                        if (account != null) {
-                            val name = account.displayName ?: "Google User"
-                            val email = account.email ?: ""
-                            viewModel.loginWithGoogle(name, email)
-                            viewModel.connectGoogleDrive(name, email, account.id ?: "")
-                            Toast.makeText(context, "Signed in with Google ($email)", Toast.LENGTH_SHORT).show()
-                        } else {
-                            Toast.makeText(context, "Sign-in failed: Account is null", Toast.LENGTH_LONG).show()
-                        }
-                    } catch (e: Exception) {
-                        e.printStackTrace()
-                        Toast.makeText(context, "Sign-in failed: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
-                    }
-                }
 
                 val googleSignInLauncher = rememberLauncherForActivityResult(
                     contract = ActivityResultContracts.StartActivityForResult()
@@ -6461,38 +6173,35 @@ fun SettingsScreen(viewModel: AppViewModel, rootNavController: NavController) {
                     try {
                         val account = task.getResult(ApiException::class.java)
                         if (account != null) {
-                            val name = account.displayName ?: "Google User"
-                            val email = account.email ?: ""
                             val idToken = account.idToken
+                            val email = account.email ?: ""
+                            val name = account.displayName ?: "User"
 
                             if (!idToken.isNullOrBlank()) {
-                                viewModel.signInWithFirebaseGoogle(idToken) { authRes ->
-                                    if (authRes.isSuccess) {
-                                        Toast.makeText(context, "Welcome $name! Cloud sync active.", Toast.LENGTH_SHORT).show()
-                                    } else {
-                                        viewModel.loginWithGoogle(name, email)
+                                viewModel.connectGoogleAccountFromLocal(
+                                    idToken = idToken,
+                                    onAccountHasExistingData = { existingEmail ->
+                                        showAccountConflictDialogForEmail = existingEmail
+                                    },
+                                    onSuccess = { accName ->
+                                        Toast.makeText(context, "Google account connected! Records are now saved online.", Toast.LENGTH_SHORT).show()
+                                    },
+                                    onError = { err ->
+                                        Toast.makeText(context, "Connection failed: $err", Toast.LENGTH_LONG).show()
                                     }
-                                }
+                                )
                             } else {
                                 viewModel.loginWithGoogle(name, email)
                             }
-                            viewModel.connectGoogleDrive(name, email, account.id ?: "")
-                        } else {
-                            Toast.makeText(context, "Sign-in failed: Account is null", Toast.LENGTH_LONG).show()
                         }
                     } catch (e: ApiException) {
                         e.printStackTrace()
-                        if (e.statusCode == 10) {
-                            // Seamless fallback to basic Google Sign In
-                            basicGoogleSignInClient.signOut().addOnCompleteListener {
-                                basicGoogleSignInLauncher.launch(basicGoogleSignInClient.signInIntent)
-                            }
-                        } else if (e.statusCode != 12501) {
+                        if (e.statusCode != 12501) {
                             val statusMsg = when (e.statusCode) {
-                                7 -> "Network Error (Please check internet connection)"
-                                else -> "Error code: ${e.statusCode} - ${e.localizedMessage}"
+                                7 -> "Please check internet connection"
+                                else -> "Sign-in failed (${e.statusCode})"
                             }
-                            Toast.makeText(context, "Sign-in failed: $statusMsg", Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, statusMsg, Toast.LENGTH_LONG).show()
                         }
                     } catch (e: Exception) {
                         e.printStackTrace()
@@ -6515,7 +6224,7 @@ fun SettingsScreen(viewModel: AppViewModel, rootNavController: NavController) {
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(
-                                    Icons.Default.CloudSync,
+                                    imageVector = if (isUserCloudConnected) Icons.Default.CloudDone else Icons.Default.CloudSync,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(24.dp)
@@ -6523,13 +6232,17 @@ fun SettingsScreen(viewModel: AppViewModel, rootNavController: NavController) {
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Column {
                                     Text(
-                                        "Cloud Sync & Backup",
+                                        when {
+                                            isUserCloudConnected && authProviderType == "GOOGLE" -> "Google Account"
+                                            isUserCloudConnected -> "Account"
+                                            else -> "Account & Backup"
+                                        },
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 15.sp,
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
-                                        if (isUserCloudConnected) "Active & Synced" else "Store & Sync records safely",
+                                        if (isUserCloudConnected) "All records saved automatically" else "Keep your records safely saved",
                                         fontSize = 12.sp,
                                         color = if (isUserCloudConnected) MaterialTheme.colorScheme.primary else Color.Gray
                                     )
@@ -6541,12 +6254,7 @@ fun SettingsScreen(viewModel: AppViewModel, rootNavController: NavController) {
                                     color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
                                 ) {
                                     Text(
-                                        text = when (firebaseSyncStatus) {
-                                            "SYNCING" -> "Syncing..."
-                                            "SYNCED" -> "Synced"
-                                            "ERROR" -> "Sync Error"
-                                            else -> "Connected"
-                                        },
+                                        text = if (firebaseSyncStatus == "SYNCING") "Updating..." else "Saved Online",
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.primary,
@@ -6588,20 +6296,22 @@ fun SettingsScreen(viewModel: AppViewModel, rootNavController: NavController) {
                                         Spacer(modifier = Modifier.width(12.dp))
                                         Column {
                                             Text(
-                                                text = displayName.ifBlank { "Cloud User" },
+                                                text = displayName.ifBlank { "User" },
                                                 fontWeight = FontWeight.Bold,
                                                 fontSize = 14.sp,
                                                 color = MaterialTheme.colorScheme.onSurface
                                             )
-                                            Text(
-                                                text = displayEmail,
-                                                fontSize = 12.sp,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
+                                            if (displayEmail.isNotBlank()) {
+                                                Text(
+                                                    text = displayEmail,
+                                                    fontSize = 12.sp,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
                                             if (lastFirebaseSyncTime > 0L) {
                                                 val sdf = SimpleDateFormat("dd MMM, hh:mm a", Locale.getDefault())
                                                 Text(
-                                                    text = "Last synced: ${sdf.format(Date(lastFirebaseSyncTime))}",
+                                                    text = "Last saved: ${sdf.format(Date(lastFirebaseSyncTime))}",
                                                     fontSize = 10.sp,
                                                     color = Color.Gray
                                                 )
@@ -6612,7 +6322,7 @@ fun SettingsScreen(viewModel: AppViewModel, rootNavController: NavController) {
                                         onClick = {
                                             googleSignInClient.signOut().addOnCompleteListener {
                                                 viewModel.signOutFirebase()
-                                                Toast.makeText(context, "Signed out from Cloud Account", Toast.LENGTH_SHORT).show()
+                                                Toast.makeText(context, "Signed out successfully", Toast.LENGTH_SHORT).show()
                                             }
                                         }
                                     ) {
@@ -6624,285 +6334,16 @@ fun SettingsScreen(viewModel: AppViewModel, rootNavController: NavController) {
                                     }
                                 }
                             }
-
-                            Spacer(modifier = Modifier.height(12.dp))
-
-                            // Automatic Real-Time Cloud Sync Status Indicator
-                            Surface(
-                                color = if (firebaseSyncStatus == "SYNCING") {
-                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
-                                } else {
-                                    Color(0xFFE8F5E9)
-                                },
-                                shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    if (firebaseSyncStatus == "SYNCING") {
-                                        CircularProgressIndicator(
-                                            modifier = Modifier.size(16.dp),
-                                            color = MaterialTheme.colorScheme.primary,
-                                            strokeWidth = 2.dp
-                                        )
-                                        Spacer(modifier = Modifier.width(10.dp))
-                                        Text(
-                                            "Syncing changes to Cloud in background...",
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                                        )
-                                    } else {
-                                        Icon(
-                                            Icons.Default.CloudDone,
-                                            contentDescription = "Auto Cloud Sync",
-                                            tint = Color(0xFF2E7D32),
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(10.dp))
-                                        Column {
-                                            Text(
-                                                "Automatic Cloud Sync Active",
-                                                fontSize = 12.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = Color(0xFF1B5E20)
-                                            )
-                                            Text(
-                                                "All changes, records & edits save automatically to the cloud.",
-                                                fontSize = 11.sp,
-                                                color = Color(0xFF2E7D32)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.height(16.dp))
-                            androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.12f))
-                            Spacer(modifier = Modifier.height(16.dp))
-
-                            // Auto Backup Switch
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "Auto Cloud Backup",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 14.sp,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Text(
-                                        text = "Saves an encrypted copy to your Google Drive when exiting or backgrounding the app.",
-                                        fontSize = 12.sp,
-                                        color = Color.Gray
-                                    )
-                                }
-                                Switch(
-                                    checked = autoBackupEnabled,
-                                    onCheckedChange = { viewModel.setAutoBackupEnabled(it) },
-                                    modifier = Modifier.testTag("cloud_auto_backup_switch")
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.height(16.dp))
-
-                            // Last Cloud Backup Status
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                            ) {
-                                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Row {
-                                        Text("Last Cloud Backup: ", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
-                                        val backupTimeText = if (googleDriveLastBackupTime > 0) {
-                                            SimpleDateFormat("dd-MMM-yyyy hh:mm a", Locale.getDefault()).format(Date(googleDriveLastBackupTime))
-                                        } else {
-                                            "Never"
-                                        }
-                                        Text(
-                                            text = "$backupTimeText (${googleDriveLastBackupSize})",
-                                            fontSize = 11.sp,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.height(16.dp))
-
-                            // Manual Back up and Restore options
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                Button(
-                                    onClick = {
-                                        viewModel.performManualBackup(context) { result ->
-                                            if (result.isSuccess) {
-                                                Toast.makeText(context, "Cloud backup completed successfully!", Toast.LENGTH_LONG).show()
-                                            } else {
-                                                Toast.makeText(context, "Cloud backup failed: ${result.exceptionOrNull()?.message}", Toast.LENGTH_LONG).show()
-                                            }
-                                        }
-                                    },
-                                    enabled = !isBackupInProgress,
-                                    modifier = Modifier.weight(1f).height(44.dp).testTag("cloud_backup_now_btn"),
-                                    shape = RoundedCornerShape(10.dp)
-                                ) {
-                                    if (isBackupInProgress) {
-                                        CircularProgressIndicator(modifier = Modifier.size(18.dp), color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp)
-                                    } else {
-                                        Icon(Icons.Default.CloudUpload, contentDescription = null, modifier = Modifier.size(18.dp))
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Backup Now", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                    }
-                                }
-
-                                OutlinedButton(
-                                    onClick = {
-                                        viewModel.refreshDriveBackups()
-                                    },
-                                    modifier = Modifier.weight(1f).height(44.dp).testTag("cloud_refresh_backups_btn"),
-                                    shape = RoundedCornerShape(10.dp),
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
-                                ) {
-                                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Refresh List", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.height(16.dp))
-
-                            // List of Backups on Drive
-                            var showDeleteConfirm by remember { mutableStateOf(false) }
-
-                            OutlinedButton(
-                                onClick = { showDeleteConfirm = true },
-                                modifier = Modifier.fillMaxWidth().testTag("delete_all_cloud_backups_btn"),
-                                colors = ButtonDefaults.outlinedButtonColors(
-                                    contentColor = MaterialTheme.colorScheme.error
-                                ),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.error),
-                                shape = RoundedCornerShape(10.dp)
-                            ) {
-                                Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Delete All Cloud Backups", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                            }
-
-                            if (showDeleteConfirm) {
-                                AlertDialog(
-                                    onDismissRequest = { showDeleteConfirm = false },
-                                    title = { Text("Delete All Backups?") },
-                                    text = { Text("This will permanently delete the 'TractorMate_Backup' folder and all your cloud backups from Google Drive. This action cannot be undone.") },
-                                    confirmButton = {
-                                        Button(
-                                            onClick = {
-                                                showDeleteConfirm = false
-                                                runWithPinCheck {
-                                                    viewModel.deleteCloudBackupGoogleDrive { result ->
-                                                        if (result.isSuccess) {
-                                                            Toast.makeText(context, "All cloud backups deleted successfully!", Toast.LENGTH_LONG).show()
-                                                        } else {
-                                                            Toast.makeText(context, "Failed to delete backups: ${result.exceptionOrNull()?.message}", Toast.LENGTH_LONG).show()
-                                                        }
-                                                    }
-                                                }
-                                            },
-                                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                                        ) {
-                                            Text("Delete Everything", color = Color.White)
-                                        }
-                                    },
-                                    dismissButton = {
-                                        TextButton(onClick = { showDeleteConfirm = false }) {
-                                            Text("Cancel")
-                                        }
-                                    }
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.height(16.dp))
-
-                            Text("Available Backups on Drive", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
-                            Spacer(modifier = Modifier.height(8.dp))
-
-                            if (driveBackupsList.isEmpty()) {
-                                Text("No backups found on Drive. Click 'Backup Now' to create one.", fontSize = 12.sp, color = Color.Gray)
-                            } else {
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    driveBackupsList.take(3).forEach { backupItem ->
-                                        Card(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)),
-                                            shape = RoundedCornerShape(8.dp)
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.padding(10.dp).fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Column(modifier = Modifier.weight(1f)) {
-                                                    val displayNameBackup = remember(backupItem.name, backupItem.modifiedTime) {
-                                                        val dateStr = SimpleDateFormat("dd-MMM-yyyy_hh-mm-a", Locale.getDefault()).format(Date(backupItem.modifiedTime)).lowercase()
-                                                        if (backupItem.name.startsWith("latest")) {
-                                                            "latest_$dateStr"
-                                                        } else {
-                                                            "backup_$dateStr"
-                                                        }
-                                                    }
-                                                    Text(displayNameBackup, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                                                    Text(
-                                                        text = "${SimpleDateFormat("dd-MMM-yyyy hh:mm a", Locale.getDefault()).format(Date(backupItem.modifiedTime))} (${viewModel.formatFileSize(backupItem.size)})",
-                                                        fontSize = 11.sp,
-                                                        color = Color.Gray
-                                                    )
-                                                }
-                                                Button(
-                                                    onClick = {
-                                                        runWithPinCheck {
-                                                            viewModel.restoreBackup(backupItem.fileId) { result ->
-                                                                if (result.isSuccess) {
-                                                                    Toast.makeText(context, "Cloud backup restored successfully!", Toast.LENGTH_LONG).show()
-                                                                } else {
-                                                                    Toast.makeText(context, "Restore failed: ${result.exceptionOrNull()?.message}", Toast.LENGTH_LONG).show()
-                                                                }
-                                                            }
-                                                        }
-                                                    },
-                                                    enabled = !isRestoreInProgress,
-                                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                                    shape = RoundedCornerShape(8.dp)
-                                                ) {
-                                                    if (isRestoreInProgress) {
-                                                        CircularProgressIndicator(modifier = Modifier.size(14.dp), color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp)
-                                                    } else {
-                                                        Text("Restore", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
                         } else {
-                            // User is NOT signed in
+                            // User is currently in LOCAL mode -> Show Option to Connect Google Account
                             Text(
-                                "Sign in with your Google or Cloud account to keep your records synchronized and backed up across devices.",
+                                "Connect your Google account to automatically save and protect all your records.",
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
 
-                            Spacer(modifier = Modifier.height(16.dp))
+                            Spacer(modifier = Modifier.height(14.dp))
 
-                            // Single Google Sign In Button
                             Button(
                                 onClick = {
                                     googleSignInClient.signOut().addOnCompleteListener {
@@ -6926,22 +6367,7 @@ fun SettingsScreen(viewModel: AppViewModel, rootNavController: NavController) {
                                     )
                                 }
                                 Spacer(modifier = Modifier.width(10.dp))
-                                Text("Continue with Google", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                            }
-
-                            Spacer(modifier = Modifier.height(10.dp))
-
-                            OutlinedButton(
-                                onClick = {
-                                    authDialogMode = AuthDialogMode.SIGN_IN
-                                    showAuthDialog = true
-                                },
-                                modifier = Modifier.fillMaxWidth().height(44.dp).testTag("email_auth_btn"),
-                                shape = RoundedCornerShape(12.dp)
-                            ) {
-                                Icon(Icons.Default.Email, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("Sign In / Register with Email", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                Text("Connect Google Account", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                             }
                         }
                     }
@@ -6954,9 +6380,7 @@ fun SettingsScreen(viewModel: AppViewModel, rootNavController: NavController) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable {
-                            runWithPinCheck {
-                                showLogoutConfirmDialog = true
-                            }
+                            showLogoutConfirmDialog = true
                         }
                         .testTag("logout_card"),
                     shape = RoundedCornerShape(16.dp),

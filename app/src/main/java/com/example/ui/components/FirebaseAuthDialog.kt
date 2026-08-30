@@ -100,7 +100,7 @@ fun FirebaseAuthDialog(
                     Icon(
                         imageVector = when (currentMode) {
                             AuthDialogMode.SIGN_IN -> Icons.Default.Lock
-                            AuthDialogMode.SIGN_UP -> Icons.Default.CloudSync
+                            AuthDialogMode.SIGN_UP -> Icons.Default.PersonAdd
                             AuthDialogMode.FORGOT_PASSWORD -> Icons.Default.LockReset
                         },
                         contentDescription = null,
@@ -115,7 +115,7 @@ fun FirebaseAuthDialog(
                 Text(
                     text = when (currentMode) {
                         AuthDialogMode.SIGN_IN -> "Welcome Back"
-                        AuthDialogMode.SIGN_UP -> "Create Cloud Account"
+                        AuthDialogMode.SIGN_UP -> "Create Account"
                         AuthDialogMode.FORGOT_PASSWORD -> "Reset Password"
                     },
                     style = MaterialTheme.typography.headlineSmall,
@@ -125,8 +125,8 @@ fun FirebaseAuthDialog(
 
                 Text(
                     text = when (currentMode) {
-                        AuthDialogMode.SIGN_IN -> "Sign in to sync your tractor works & records to Firebase (tractormate-54881)"
-                        AuthDialogMode.SIGN_UP -> "Create an account to securely store your data in your individual cloud storage"
+                        AuthDialogMode.SIGN_IN -> "Sign in to keep all your tractor records securely saved"
+                        AuthDialogMode.SIGN_UP -> "Create an account to keep your tractor records securely saved"
                         AuthDialogMode.FORGOT_PASSWORD -> "Enter your registered email to receive a password reset link"
                     },
                     style = MaterialTheme.typography.bodyMedium,
@@ -327,7 +327,7 @@ fun FirebaseAuthDialog(
                                 viewModel.signInWithFirebaseEmail(trimmedEmail, password) { result ->
                                     isLoading = false
                                     if (result.isSuccess) {
-                                        Toast.makeText(context, "Signed in successfully! Cloud records synced.", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, "Signed in successfully!", Toast.LENGTH_SHORT).show()
                                         onSuccess()
                                         onDismiss()
                                     } else {
@@ -353,7 +353,7 @@ fun FirebaseAuthDialog(
                                 viewModel.signUpWithFirebaseEmail(trimmedEmail, password, trimmedName) { result ->
                                     isLoading = false
                                     if (result.isSuccess) {
-                                        Toast.makeText(context, "Account created successfully! Cloud database ready.", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, "Account created successfully!", Toast.LENGTH_SHORT).show()
                                         onSuccess()
                                         onDismiss()
                                     } else {

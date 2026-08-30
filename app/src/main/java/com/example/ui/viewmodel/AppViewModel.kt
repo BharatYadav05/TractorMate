@@ -57,6 +57,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val firebaseAuthService = com.example.services.firebase.FirebaseAuthService(application)
     val firebaseFirestoreService = com.example.services.firebase.FirebaseFirestoreService(application)
 
+    private val networkMonitor = com.example.utils.NetworkMonitor(application)
+    val isNetworkOnline: StateFlow<Boolean> = networkMonitor.isOnline
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), networkMonitor.isCurrentlyOnline())
+
+    // CRUD Loading State (to display CircularProgressIndicator and prevent double taps)
+    private val _isCrudLoading = MutableStateFlow(false)
+    val isCrudLoading: StateFlow<Boolean> = _isCrudLoading.asStateFlow()
+
+    private val _crudLoadingMessage = MutableStateFlow("")
+    val crudLoadingMessage: StateFlow<String> = _crudLoadingMessage.asStateFlow()
+
     private val _isFirebaseConnected = MutableStateFlow(false)
     val isFirebaseConnected: StateFlow<Boolean> = _isFirebaseConnected.asStateFlow()
 
@@ -190,8 +201,39 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         repositoryState.value = repository
         updateRegistrationTimeIfEarlier()
         ensureTractorTableIsPopulated()
-        if (prefs.getBoolean("google_drive_connected", false)) {
-            refreshDriveBackups()
+
+        // Auto-sync when internet comes back online
+        viewModelScope.launch {
+            var wasOffline = false
+            networkMonitor.isOnline.collect { online ->
+                if (online && wasOffline && _isFirebaseConnected.value) {
+                    val uid = firebaseAuthService.userId ?: _firebaseUserId.value
+                    if (uid.isNotBlank()) {
+                        try {
+                            _firebaseSyncStatus.value = "SYNCING"
+                            _isCrudLoading.value = true
+                            _crudLoadingMessage.value = "Syncing records..."
+                            firebaseFirestoreService.syncBidirectional(
+                                userId = uid,
+                                repository = repository,
+                                getSettings = { getSettingsMap() },
+                                applySettings = { applySettingsMap(it) }
+                            )
+                            _firebaseSyncStatus.value = "SYNCED"
+                            _lastFirebaseSyncTime.value = System.currentTimeMillis()
+                            prefs.edit().putLong("last_firebase_sync_time", _lastFirebaseSyncTime.value).apply()
+                            addLog("Records synced successfully.")
+                        } catch (e: Exception) {
+                            e.printStackTrace()
+                            _firebaseSyncStatus.value = "ERROR"
+                        } finally {
+                            _isCrudLoading.value = false
+                            _crudLoadingMessage.value = ""
+                        }
+                    }
+                }
+                wasOffline = !online
+            }
         }
     }
 
@@ -209,13 +251,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val preferencesUpdatedTrigger: StateFlow<Int> = _preferencesUpdatedTrigger.asStateFlow()
 
     fun notifyPreferencesUpdated() {
-        _googleDriveConnected.value = prefs.getBoolean("google_drive_connected", false)
-        _googleDriveAccountEmail.value = prefs.getString("google_drive_account_email", "") ?: ""
-        _googleDriveAccountName.value = prefs.getString("google_drive_account_name", "") ?: ""
-        _googleDriveAccountId.value = prefs.getString("google_drive_account_id", "") ?: ""
-        _googleDriveLastBackupTime.value = prefs.getLong("google_drive_last_backup_time", 0L)
-        _googleDriveLastBackupSize.value = prefs.getString("google_drive_last_backup_size", "0 B") ?: "0 B"
-        _autoBackupEnabled.value = prefs.getBoolean("auto_backup_enabled", true)
         _localAutoBackupEnabled.value = prefs.getBoolean("local_auto_backup_enabled", true)
         _localBackupFolderUri.value = prefs.getString("local_backup_folder_uri", "") ?: ""
         _localLastBackupTime.value = prefs.getLong("local_last_backup_time", 0L)
@@ -550,13 +585,38 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 _lastFirebaseSyncTime.value = prefs.getLong("last_firebase_sync_time", 0L)
                 _authState.value = AuthState.Authenticated(name, email, fbUser.uid)
                 addLog("Logged in via Firebase account: $email")
+                firebaseFirestoreService.saveUserProfile(
+                    userId = fbUser.uid,
+                    email = email,
+                    name = name,
+                    tractorName = getTractorName()
+                )
                 syncWithFirebase()
             } else if (isLoggedIn && isOnboardingCompleted()) {
                 if (authMode == "AUTHENTICATED" || authMode == "FIREBASE") {
-                    val gName = prefs.getString("google_name", "") ?: prefs.getString("firebase_name", "") ?: ""
+                    val gName = prefs.getString("google_name", "") ?: prefs.getString("firebase_name", "") ?: "User"
                     val gEmail = prefs.getString("google_email", "") ?: prefs.getString("firebase_email", "") ?: ""
-                    val uid = "g_" + gEmail.hashCode().coerceAtLeast(0)
+                    val savedUid = prefs.getString("firebase_user_id", "") ?: ""
+                    val uid = if (savedUid.isNotBlank()) {
+                        savedUid
+                    } else if (gEmail.isNotBlank()) {
+                        "g_" + gEmail.trim().replace(".", "_").replace("@", "_at_")
+                    } else {
+                        "u_" + System.currentTimeMillis()
+                    }
+                    _isFirebaseConnected.value = true
+                    _firebaseUserEmail.value = gEmail
+                    _firebaseUserName.value = gName
+                    _firebaseUserId.value = uid
+                    _lastFirebaseSyncTime.value = prefs.getLong("last_firebase_sync_time", 0L)
                     _authState.value = AuthState.Authenticated(gName, gEmail, uid)
+                    firebaseFirestoreService.saveUserProfile(
+                        userId = uid,
+                        email = gEmail,
+                        name = gName,
+                        tractorName = getTractorName()
+                    )
+                    syncWithFirebase()
                 } else {
                     _authState.value = AuthState.Guest
                 }
@@ -568,13 +628,22 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     // Auth actions
+    fun getAuthProviderType(): String {
+        return prefs.getString("auth_provider_type", if (_isFirebaseConnected.value) "GOOGLE" else "LOCAL") ?: "LOCAL"
+    }
+
+    fun setAuthProviderType(type: String) {
+        prefs.edit().putString("auth_provider_type", type).apply()
+    }
+
     fun loginAsGuest() {
         prefs.edit()
             .putBoolean("user_logged_in", true)
             .putString("auth_mode", "GUEST")
+            .putString("auth_provider_type", "LOCAL")
             .apply()
         _authState.value = AuthState.Guest
-        addLog("Logged in as Guest. Local offline storage active.")
+        addLog("Offline storage active.")
     }
 
     fun loginWithGoogle(name: String, email: String) {
@@ -588,16 +657,23 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         prefs.edit()
             .putBoolean("user_logged_in", true)
             .putString("auth_mode", "AUTHENTICATED")
+            .putString("auth_provider_type", "GOOGLE")
+            .putString("firebase_user_id", uid)
             .putString("firebase_email", email)
             .putString("firebase_name", name)
             .putString("google_name", name)
             .putString("google_email", email)
             .apply()
         _authState.value = AuthState.Authenticated(name, email, uid)
-        addLog("Successfully signed in via Google account: $email (ID: $uid)")
+        addLog("Signed in via Google account: $email")
         
         viewModelScope.launch {
-            // Push any existing offline data to Firestore
+            firebaseFirestoreService.saveUserProfile(
+                userId = uid,
+                email = email,
+                name = name,
+                tractorName = getTractorName()
+            )
             val res = firebaseFirestoreService.syncBidirectional(
                 userId = uid,
                 repository = repository,
@@ -608,10 +684,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 _lastFirebaseSyncTime.value = System.currentTimeMillis()
                 prefs.edit().putLong("last_firebase_sync_time", _lastFirebaseSyncTime.value).apply()
                 _firebaseSyncStatus.value = "SYNCED"
-                addLog("Cloud Firestore records synced successfully for $email.")
+                addLog("Records updated for $email.")
             } else {
-                _firebaseSyncStatus.value = "SYNCED" // Keep as connected
-                addLog("Initial cloud record sync ready.")
+                _firebaseSyncStatus.value = "SYNCED"
             }
         }
         triggerSync()
@@ -641,14 +716,22 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 prefs.edit()
                     .putBoolean("user_logged_in", true)
                     .putString("auth_mode", "FIREBASE")
+                    .putString("auth_provider_type", "EMAIL")
+                    .putString("firebase_user_id", user.uid)
                     .putString("firebase_email", email)
                     .putString("firebase_name", dName)
                     .apply()
 
                 _authState.value = AuthState.Authenticated(dName, email, user.uid)
-                addLog("Firebase account created: $email. Synchronizing cloud database...")
+                addLog("Account created: $email.")
 
-                // Upload existing local records to user's new cloud profile
+                firebaseFirestoreService.saveUserProfile(
+                    userId = user.uid,
+                    email = user.email ?: email,
+                    name = dName,
+                    tractorName = getTractorName()
+                )
+
                 val syncRes = firebaseFirestoreService.syncBidirectional(
                     userId = user.uid,
                     repository = repository,
@@ -659,10 +742,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     _lastFirebaseSyncTime.value = System.currentTimeMillis()
                     prefs.edit().putLong("last_firebase_sync_time", _lastFirebaseSyncTime.value).apply()
                     _firebaseSyncStatus.value = "SYNCED"
-                    addLog("Initial cloud database sync completed.")
-                } else {
-                    _firebaseSyncStatus.value = "ERROR"
-                    addLog("Initial cloud sync issue: ${syncRes.exceptionOrNull()?.localizedMessage}")
                 }
                 onResult(Result.success(Unit))
             } else {
@@ -697,12 +776,21 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 prefs.edit()
                     .putBoolean("user_logged_in", true)
                     .putString("auth_mode", "FIREBASE")
+                    .putString("auth_provider_type", "EMAIL")
+                    .putString("firebase_user_id", user.uid)
                     .putString("firebase_email", email)
                     .putString("firebase_name", dName)
                     .apply()
 
                 _authState.value = AuthState.Authenticated(dName, email, user.uid)
-                addLog("Signed in as $email. Restoring cloud records...")
+                addLog("Signed in: $email.")
+
+                firebaseFirestoreService.saveUserProfile(
+                    userId = user.uid,
+                    email = user.email ?: email,
+                    name = dName,
+                    tractorName = getTractorName()
+                )
 
                 val syncRes = firebaseFirestoreService.syncBidirectional(
                     userId = user.uid,
@@ -714,10 +802,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     _lastFirebaseSyncTime.value = System.currentTimeMillis()
                     prefs.edit().putLong("last_firebase_sync_time", _lastFirebaseSyncTime.value).apply()
                     _firebaseSyncStatus.value = "SYNCED"
-                    addLog("Cloud records synced to device successfully.")
-                } else {
-                    _firebaseSyncStatus.value = "ERROR"
-                    addLog("Cloud sync issue: ${syncRes.exceptionOrNull()?.localizedMessage}")
                 }
                 onResult(Result.success(Unit))
             } else {
@@ -752,12 +836,21 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 prefs.edit()
                     .putBoolean("user_logged_in", true)
                     .putString("auth_mode", "FIREBASE")
+                    .putString("auth_provider_type", "GOOGLE")
+                    .putString("firebase_user_id", user.uid)
                     .putString("firebase_email", email)
                     .putString("firebase_name", dName)
                     .apply()
 
                 _authState.value = AuthState.Authenticated(dName, email, user.uid)
-                addLog("Signed in with Google Firebase: $email. Restoring cloud records...")
+                addLog("Signed in with Google: $email.")
+
+                firebaseFirestoreService.saveUserProfile(
+                    userId = user.uid,
+                    email = email,
+                    name = dName,
+                    tractorName = getTractorName()
+                )
 
                 val syncRes = firebaseFirestoreService.syncBidirectional(
                     userId = user.uid,
@@ -769,7 +862,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     _lastFirebaseSyncTime.value = System.currentTimeMillis()
                     prefs.edit().putLong("last_firebase_sync_time", _lastFirebaseSyncTime.value).apply()
                     _firebaseSyncStatus.value = "SYNCED"
-                    addLog("Cloud records synced to device successfully.")
                 } else {
                     _firebaseSyncStatus.value = "ERROR"
                 }
@@ -777,8 +869,101 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             } else {
                 _firebaseSyncStatus.value = "ERROR"
                 val err = result.exceptionOrNull() ?: Exception("Google Sign-In failed")
-                addLog("Google Firebase Sign-in failed: ${err.localizedMessage}")
+                addLog("Google Sign-In failed: ${err.localizedMessage}")
                 onResult(Result.failure(err))
+            }
+        }
+    }
+
+    /**
+     * Connects Google account from Local/Guest mode with duplicate data conflict detection.
+     * If the account already contains remote data, reports back so the user is prompted to choose another email.
+     */
+    fun connectGoogleAccountFromLocal(
+        idToken: String,
+        onAccountHasExistingData: (accountEmail: String) -> Unit,
+        onSuccess: (accountName: String) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        viewModelScope.launch {
+            _isCrudLoading.value = true
+            _crudLoadingMessage.value = "Connecting Account..."
+            try {
+                val result = firebaseAuthService.signInWithGoogleIdToken(idToken)
+                if (result.isSuccess) {
+                    val user = result.getOrThrow()
+                    val uid = user.uid
+                    val email = user.email ?: ""
+                    val dName = user.displayName ?: email.split("@").firstOrNull() ?: "Google User"
+
+                    // Check if online storage already has records for this user
+                    val existingRecords = firebaseFirestoreService.fetchAllUserRecords(uid)
+                    val records = existingRecords.getOrNull()
+                    val hasExistingData = records != null && (
+                        records.farmers.isNotEmpty() ||
+                        records.fields.isNotEmpty() ||
+                        records.workEntries.isNotEmpty() ||
+                        records.payments.isNotEmpty() ||
+                        records.expenses.isNotEmpty()
+                    )
+
+                    if (hasExistingData) {
+                        // User selected an account that already contains data!
+                        // Sign out so local user records are not overwritten
+                        firebaseAuthService.signOut()
+                        _isCrudLoading.value = false
+                        _crudLoadingMessage.value = ""
+                        onAccountHasExistingData(email)
+                        return@launch
+                    }
+
+                    // Account is new/empty -> Link and sync local device records up to Firestore!
+                    _isFirebaseConnected.value = true
+                    _firebaseUserEmail.value = email
+                    _firebaseUserName.value = dName
+                    _firebaseUserId.value = uid
+                    if (getUserName().isBlank()) {
+                        setUserName(dName)
+                    }
+
+                    prefs.edit()
+                        .putBoolean("user_logged_in", true)
+                        .putString("auth_mode", "FIREBASE")
+                        .putString("auth_provider_type", "GOOGLE")
+                        .putString("firebase_user_id", uid)
+                        .putString("firebase_email", email)
+                        .putString("firebase_name", dName)
+                        .apply()
+
+                    _authState.value = AuthState.Authenticated(dName, email, uid)
+                    
+                    firebaseFirestoreService.saveUserProfile(
+                        userId = uid,
+                        email = email,
+                        name = dName,
+                        tractorName = getTractorName()
+                    )
+
+                    // Sync local data into Firestore
+                    val syncRes = firebaseFirestoreService.syncBidirectional(
+                        userId = uid,
+                        repository = repository,
+                        getSettings = { getSettingsMap() },
+                        applySettings = { applySettingsMap(it) }
+                    )
+                    _lastFirebaseSyncTime.value = System.currentTimeMillis()
+                    prefs.edit().putLong("last_firebase_sync_time", _lastFirebaseSyncTime.value).apply()
+                    _firebaseSyncStatus.value = "SYNCED"
+
+                    onSuccess(dName)
+                } else {
+                    onError(result.exceptionOrNull()?.localizedMessage ?: "Google Sign-In failed")
+                }
+            } catch (e: Exception) {
+                onError(e.localizedMessage ?: "Failed to connect Google account")
+            } finally {
+                _isCrudLoading.value = false
+                _crudLoadingMessage.value = ""
             }
         }
     }
@@ -802,7 +987,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         _firebaseUserName.value = ""
         _firebaseUserId.value = ""
         _firebaseSyncStatus.value = "IDLE"
-        disconnectGoogleDrive()
         prefs.edit()
             .putBoolean("user_logged_in", false)
             .putString("auth_mode", "")
@@ -817,7 +1001,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun syncWithFirebase(onComplete: ((Boolean) -> Unit)? = null) {
         val uid = firebaseAuthService.userId ?: _firebaseUserId.value
-        val isDrive = prefs.getBoolean("google_drive_connected", false)
         
         viewModelScope.launch {
             _firebaseSyncStatus.value = "SYNCING"
@@ -832,11 +1015,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     applySettings = { applySettingsMap(it) }
                 )
                 firestoreSuccess = result.isSuccess
-            }
-
-            if (isDrive) {
-                com.example.services.backup.BackupService.performBackup(getApplication(), repository)
-                refreshDriveBackups()
             }
 
             _lastFirebaseSyncTime.value = System.currentTimeMillis()
@@ -863,89 +1041,172 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         fieldNotes: String? = null
     ) {
         viewModelScope.launch {
-            val f = Farmer(name = name, phone = phone, village = village, notes = notes)
-            val farmerId = repository.insertFarmer(f)
-            addLog("Saved new Farmer: $name to local database.")
+            _isCrudLoading.value = true
+            _crudLoadingMessage.value = "Saving Farmer..."
+            try {
+                val f = Farmer(name = name, phone = phone, village = village, notes = notes)
+                val farmerId = repository.insertFarmer(f)
+                addLog("Saved new Farmer: $name to local database.")
 
-            val uid = firebaseAuthService.userId ?: _firebaseUserId.value
-            if (uid.isNotBlank()) {
-                firebaseFirestoreService.saveFarmer(uid, f.copy(id = farmerId))
-            }
-            
-            if (!fieldName.isNullOrBlank() && fieldArea != null && !fieldUnit.isNullOrBlank()) {
-                val field = Field(
-                    farmerId = farmerId, 
-                    name = fieldName, 
-                    area = fieldArea, 
-                    unit = fieldUnit, 
-                    notes = fieldNotes ?: ""
-                )
-                val fieldId = repository.insertField(field)
-                addLog("Added initial Field: $fieldName ($fieldArea $fieldUnit) for Farmer $name.")
+                val uid = firebaseAuthService.userId ?: _firebaseUserId.value
                 if (uid.isNotBlank()) {
-                    firebaseFirestoreService.saveField(uid, field.copy(id = fieldId))
+                    try {
+                        firebaseFirestoreService.saveFarmer(uid, f.copy(id = farmerId))
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                    }
                 }
+                
+                if (!fieldName.isNullOrBlank() && fieldArea != null && !fieldUnit.isNullOrBlank()) {
+                    val field = Field(
+                        farmerId = farmerId, 
+                        name = fieldName, 
+                        area = fieldArea, 
+                        unit = fieldUnit, 
+                        notes = fieldNotes ?: ""
+                    )
+                    val fieldId = repository.insertField(field)
+                    addLog("Added initial Field: $fieldName ($fieldArea $fieldUnit) for Farmer $name.")
+                    if (uid.isNotBlank()) {
+                        try {
+                            firebaseFirestoreService.saveField(uid, field.copy(id = fieldId))
+                        } catch (e: Exception) {
+                            e.printStackTrace()
+                        }
+                    }
+                }
+                triggerSync()
+            } finally {
+                _isCrudLoading.value = false
+                _crudLoadingMessage.value = ""
             }
-            triggerSync()
         }
     }
 
     fun editFarmer(farmer: Farmer) {
         viewModelScope.launch {
-            val updated = farmer.copy(
-                updatedAt = System.currentTimeMillis(),
-                syncStatus = "UPDATED"
-            )
-            repository.updateFarmer(updated)
-            addLog("Updated Farmer details: ${farmer.name}.")
-            val uid = firebaseAuthService.userId ?: _firebaseUserId.value
-            if (uid.isNotBlank()) {
-                firebaseFirestoreService.saveFarmer(uid, updated)
+            _isCrudLoading.value = true
+            _crudLoadingMessage.value = "Updating Farmer..."
+            try {
+                val updated = farmer.copy(
+                    updatedAt = System.currentTimeMillis(),
+                    syncStatus = "UPDATED"
+                )
+                repository.updateFarmer(updated)
+                addLog("Updated Farmer: ${farmer.name}.")
+                val uid = firebaseAuthService.userId ?: _firebaseUserId.value
+                if (uid.isNotBlank()) {
+                    try {
+                        firebaseFirestoreService.saveFarmer(uid, updated)
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                    }
+                }
+                triggerSync()
+            } finally {
+                _isCrudLoading.value = false
+                _crudLoadingMessage.value = ""
             }
-            triggerSync()
         }
     }
 
     fun deleteFarmer(id: Long, name: String) {
         viewModelScope.launch {
-            repository.deleteFarmer(id)
-            addLog("Deleted Farmer: $name.")
-            val uid = firebaseAuthService.userId ?: _firebaseUserId.value
-            if (uid.isNotBlank()) {
-                val f = repository.getFarmerById(id)
-                if (f != null) {
-                    firebaseFirestoreService.saveFarmer(uid, f.copy(isDeleted = true, updatedAt = System.currentTimeMillis()))
+            _isCrudLoading.value = true
+            _crudLoadingMessage.value = "Deleting Farmer..."
+            try {
+                // Delete from local SQLite (also cascades deleting fields, work entries, payments)
+                repository.deleteFarmer(id)
+                addLog("Deleted Farmer: $name.")
+                
+                // Simultaneously delete farmer and all linked data from Firestore
+                val uid = firebaseAuthService.userId ?: _firebaseUserId.value
+                if (uid.isNotBlank()) {
+                    try {
+                        firebaseFirestoreService.deleteFarmer(uid, id)
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                    }
                 }
+                triggerSync()
+            } finally {
+                _isCrudLoading.value = false
+                _crudLoadingMessage.value = ""
             }
-            triggerSync()
         }
     }
 
     fun addField(farmerId: Long, name: String, area: Double, unit: String, notes: String) {
         viewModelScope.launch {
-            val field = Field(farmerId = farmerId, name = name, area = area, unit = unit, notes = notes)
-            val fieldId = repository.insertField(field)
-            addLog("Added Field: $name ($area $unit).")
-            val uid = firebaseAuthService.userId ?: _firebaseUserId.value
-            if (uid.isNotBlank()) {
-                firebaseFirestoreService.saveField(uid, field.copy(id = fieldId))
+            _isCrudLoading.value = true
+            _crudLoadingMessage.value = "Adding Field..."
+            try {
+                val field = Field(farmerId = farmerId, name = name, area = area, unit = unit, notes = notes)
+                val fieldId = repository.insertField(field)
+                addLog("Added Field: $name ($area $unit).")
+                val uid = firebaseAuthService.userId ?: _firebaseUserId.value
+                if (uid.isNotBlank()) {
+                    try {
+                        firebaseFirestoreService.saveField(uid, field.copy(id = fieldId))
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                    }
+                }
+                triggerSync()
+            } finally {
+                _isCrudLoading.value = false
+                _crudLoadingMessage.value = ""
             }
-            triggerSync()
+        }
+    }
+
+    fun updateField(field: Field) {
+        viewModelScope.launch {
+            _isCrudLoading.value = true
+            _crudLoadingMessage.value = "Updating Field..."
+            try {
+                val updated = field.copy(updatedAt = System.currentTimeMillis(), syncStatus = "UPDATED")
+                repository.updateField(updated)
+                addLog("Updated Field: ${field.name}.")
+                val uid = firebaseAuthService.userId ?: _firebaseUserId.value
+                if (uid.isNotBlank()) {
+                    try {
+                        firebaseFirestoreService.saveField(uid, updated)
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                    }
+                }
+                triggerSync()
+            } finally {
+                _isCrudLoading.value = false
+                _crudLoadingMessage.value = ""
+            }
         }
     }
 
     fun deleteField(id: Long, name: String) {
         viewModelScope.launch {
-            repository.deleteField(id)
-            addLog("Deleted Field: $name.")
-            val uid = firebaseAuthService.userId ?: _firebaseUserId.value
-            if (uid.isNotBlank()) {
-                val f = repository.getFieldById(id)
-                if (f != null) {
-                    firebaseFirestoreService.saveField(uid, f.copy(isDeleted = true, updatedAt = System.currentTimeMillis()))
+            _isCrudLoading.value = true
+            _crudLoadingMessage.value = "Deleting Field..."
+            try {
+                // Delete from local SQLite
+                repository.deleteField(id)
+                addLog("Deleted Field: $name.")
+
+                // Simultaneously delete from Firestore
+                val uid = firebaseAuthService.userId ?: _firebaseUserId.value
+                if (uid.isNotBlank()) {
+                    try {
+                        firebaseFirestoreService.deleteField(uid, id)
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                    }
                 }
+                triggerSync()
+            } finally {
+                _isCrudLoading.value = false
+                _crudLoadingMessage.value = ""
             }
-            triggerSync()
         }
     }
 
@@ -960,143 +1221,326 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         notes: String
     ) {
         viewModelScope.launch {
-            val amount = area * rate
-            val entry = WorkEntry(
-                date = date,
-                farmerId = farmerId,
-                fieldId = fieldId,
-                workType = workType,
-                area = area,
-                rate = rate,
-                amount = amount,
-                tractorId = tractorId,
-                notes = notes
-            )
-            val entryId = repository.insertWorkEntry(entry)
-            addLog("Created Work Entry: $workType. Amount: ₹$amount.")
-            val uid = firebaseAuthService.userId ?: _firebaseUserId.value
-            if (uid.isNotBlank()) {
-                firebaseFirestoreService.saveWorkEntry(uid, entry.copy(id = entryId))
+            _isCrudLoading.value = true
+            _crudLoadingMessage.value = "Recording Work Entry..."
+            try {
+                val amount = area * rate
+                val entry = WorkEntry(
+                    date = date,
+                    farmerId = farmerId,
+                    fieldId = fieldId,
+                    workType = workType,
+                    area = area,
+                    rate = rate,
+                    amount = amount,
+                    tractorId = tractorId,
+                    notes = notes
+                )
+                val entryId = repository.insertWorkEntry(entry)
+                addLog("Created Work Entry: $workType. Amount: ₹$amount.")
+                val uid = firebaseAuthService.userId ?: _firebaseUserId.value
+                if (uid.isNotBlank()) {
+                    try {
+                        firebaseFirestoreService.saveWorkEntry(uid, entry.copy(id = entryId))
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                    }
+                }
+                triggerSync()
+            } finally {
+                _isCrudLoading.value = false
+                _crudLoadingMessage.value = ""
             }
-            triggerSync()
+        }
+    }
+
+    fun updateWorkEntry(entry: WorkEntry) {
+        viewModelScope.launch {
+            _isCrudLoading.value = true
+            _crudLoadingMessage.value = "Updating Work Entry..."
+            try {
+                val updated = entry.copy(
+                    amount = entry.area * entry.rate,
+                    updatedAt = System.currentTimeMillis(),
+                    syncStatus = "UPDATED"
+                )
+                repository.updateWorkEntry(updated)
+                addLog("Updated Work Entry ID: ${entry.id}.")
+                val uid = firebaseAuthService.userId ?: _firebaseUserId.value
+                if (uid.isNotBlank()) {
+                    try {
+                        firebaseFirestoreService.saveWorkEntry(uid, updated)
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                    }
+                }
+                triggerSync()
+            } finally {
+                _isCrudLoading.value = false
+                _crudLoadingMessage.value = ""
+            }
         }
     }
 
     fun deleteWorkEntry(id: Long) {
         viewModelScope.launch {
-            val entry = repository.getWorkEntryById(id)
-            repository.deleteWorkEntry(id)
-            addLog("Deleted Work Entry ID: $id.")
-            val uid = firebaseAuthService.userId ?: _firebaseUserId.value
-            if (uid.isNotBlank() && entry != null) {
-                firebaseFirestoreService.saveWorkEntry(uid, entry.copy(isDeleted = true, updatedAt = System.currentTimeMillis()))
+            _isCrudLoading.value = true
+            _crudLoadingMessage.value = "Deleting Work Entry..."
+            try {
+                // Delete from local SQLite
+                repository.deleteWorkEntry(id)
+                addLog("Deleted Work Entry ID: $id.")
+
+                // Simultaneously delete from Firestore
+                val uid = firebaseAuthService.userId ?: _firebaseUserId.value
+                if (uid.isNotBlank()) {
+                    try {
+                        firebaseFirestoreService.deleteWorkEntry(uid, id)
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                    }
+                }
+                triggerSync()
+            } finally {
+                _isCrudLoading.value = false
+                _crudLoadingMessage.value = ""
             }
-            triggerSync()
         }
     }
 
     fun addPayment(date: Long, farmerId: Long, amount: Double, method: String, notes: String) {
         viewModelScope.launch {
-            val payment = Payment(
-                date = date,
-                farmerId = farmerId,
-                amount = amount,
-                paymentMethod = method,
-                notes = notes
-            )
-            val paymentId = repository.insertPayment(payment)
-            addLog("Recorded Payment: ₹$amount via $method.")
-            val uid = firebaseAuthService.userId ?: _firebaseUserId.value
-            if (uid.isNotBlank()) {
-                firebaseFirestoreService.savePayment(uid, payment.copy(id = paymentId))
+            _isCrudLoading.value = true
+            _crudLoadingMessage.value = "Recording Payment..."
+            try {
+                val payment = Payment(
+                    date = date,
+                    farmerId = farmerId,
+                    amount = amount,
+                    paymentMethod = method,
+                    notes = notes
+                )
+                val paymentId = repository.insertPayment(payment)
+                addLog("Recorded Payment: ₹$amount via $method.")
+                val uid = firebaseAuthService.userId ?: _firebaseUserId.value
+                if (uid.isNotBlank()) {
+                    try {
+                        firebaseFirestoreService.savePayment(uid, payment.copy(id = paymentId))
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                    }
+                }
+                triggerSync()
+            } finally {
+                _isCrudLoading.value = false
+                _crudLoadingMessage.value = ""
             }
-            triggerSync()
+        }
+    }
+
+    fun updatePayment(payment: Payment) {
+        viewModelScope.launch {
+            _isCrudLoading.value = true
+            _crudLoadingMessage.value = "Updating Payment..."
+            try {
+                val updated = payment.copy(updatedAt = System.currentTimeMillis(), syncStatus = "UPDATED")
+                repository.updatePayment(updated)
+                addLog("Updated Payment ID: ${payment.id}.")
+                val uid = firebaseAuthService.userId ?: _firebaseUserId.value
+                if (uid.isNotBlank()) {
+                    try {
+                        firebaseFirestoreService.savePayment(uid, updated)
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                    }
+                }
+                triggerSync()
+            } finally {
+                _isCrudLoading.value = false
+                _crudLoadingMessage.value = ""
+            }
         }
     }
 
     fun deletePayment(id: Long) {
         viewModelScope.launch {
-            val payment = repository.getPaymentById(id)
-            repository.deletePayment(id)
-            addLog("Deleted Payment entry ID: $id.")
-            val uid = firebaseAuthService.userId ?: _firebaseUserId.value
-            if (uid.isNotBlank() && payment != null) {
-                firebaseFirestoreService.savePayment(uid, payment.copy(isDeleted = true, updatedAt = System.currentTimeMillis()))
+            _isCrudLoading.value = true
+            _crudLoadingMessage.value = "Deleting Payment..."
+            try {
+                // Delete from local SQLite
+                repository.deletePayment(id)
+                addLog("Deleted Payment ID: $id.")
+
+                // Simultaneously delete from Firestore
+                val uid = firebaseAuthService.userId ?: _firebaseUserId.value
+                if (uid.isNotBlank()) {
+                    try {
+                        firebaseFirestoreService.deletePayment(uid, id)
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                    }
+                }
+                triggerSync()
+            } finally {
+                _isCrudLoading.value = false
+                _crudLoadingMessage.value = ""
             }
-            triggerSync()
         }
     }
 
     fun addExpense(date: Long, category: String, amount: Double, notes: String) {
         viewModelScope.launch {
-            val exp = Expense(
-                date = date,
-                category = category,
-                amount = amount,
-                notes = notes
-            )
-            val expId = repository.insertExpense(exp)
-            addLog("Recorded Expense: ₹$amount for $category.")
-            val uid = firebaseAuthService.userId ?: _firebaseUserId.value
-            if (uid.isNotBlank()) {
-                firebaseFirestoreService.saveExpense(uid, exp.copy(id = expId))
+            _isCrudLoading.value = true
+            _crudLoadingMessage.value = "Recording Expense..."
+            try {
+                val exp = Expense(
+                    date = date,
+                    category = category,
+                    amount = amount,
+                    notes = notes
+                )
+                val expId = repository.insertExpense(exp)
+                addLog("Recorded Expense: ₹$amount for $category.")
+                val uid = firebaseAuthService.userId ?: _firebaseUserId.value
+                if (uid.isNotBlank()) {
+                    try {
+                        firebaseFirestoreService.saveExpense(uid, exp.copy(id = expId))
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                    }
+                }
+                triggerSync()
+            } finally {
+                _isCrudLoading.value = false
+                _crudLoadingMessage.value = ""
             }
-            triggerSync()
+        }
+    }
+
+    fun updateExpense(expense: Expense) {
+        viewModelScope.launch {
+            _isCrudLoading.value = true
+            _crudLoadingMessage.value = "Updating Expense..."
+            try {
+                val updated = expense.copy(updatedAt = System.currentTimeMillis(), syncStatus = "UPDATED")
+                repository.updateExpense(updated)
+                addLog("Updated Expense ID: ${expense.id}.")
+                val uid = firebaseAuthService.userId ?: _firebaseUserId.value
+                if (uid.isNotBlank()) {
+                    try {
+                        firebaseFirestoreService.saveExpense(uid, updated)
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                    }
+                }
+                triggerSync()
+            } finally {
+                _isCrudLoading.value = false
+                _crudLoadingMessage.value = ""
+            }
         }
     }
 
     fun deleteExpense(id: Long) {
         viewModelScope.launch {
-            val exp = repository.getExpenseById(id)
-            repository.deleteExpense(id)
-            addLog("Deleted Expense ID: $id.")
-            val uid = firebaseAuthService.userId ?: _firebaseUserId.value
-            if (uid.isNotBlank() && exp != null) {
-                firebaseFirestoreService.saveExpense(uid, exp.copy(isDeleted = true, updatedAt = System.currentTimeMillis()))
+            _isCrudLoading.value = true
+            _crudLoadingMessage.value = "Deleting Expense..."
+            try {
+                // Delete from local SQLite
+                repository.deleteExpense(id)
+                addLog("Deleted Expense ID: $id.")
+
+                // Simultaneously delete from Firestore
+                val uid = firebaseAuthService.userId ?: _firebaseUserId.value
+                if (uid.isNotBlank()) {
+                    try {
+                        firebaseFirestoreService.deleteExpense(uid, id)
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                    }
+                }
+                triggerSync()
+            } finally {
+                _isCrudLoading.value = false
+                _crudLoadingMessage.value = ""
             }
-            triggerSync()
         }
     }
 
     fun addTractor(name: String, model: String, regNo: String) {
         viewModelScope.launch {
-            val t = Tractor(name = name, model = model, registrationNumber = regNo)
-            val tractorId = repository.insertTractor(t)
-            setTractorName(name)
-            addLog("Added Tractor: $name ($regNo).")
-            val uid = firebaseAuthService.userId ?: _firebaseUserId.value
-            if (uid.isNotBlank()) {
-                firebaseFirestoreService.saveTractor(uid, t.copy(id = tractorId))
+            _isCrudLoading.value = true
+            _crudLoadingMessage.value = "Adding Tractor..."
+            try {
+                val t = Tractor(name = name, model = model, registrationNumber = regNo)
+                val tractorId = repository.insertTractor(t)
+                setTractorName(name)
+                addLog("Added Tractor: $name ($regNo).")
+                val uid = firebaseAuthService.userId ?: _firebaseUserId.value
+                if (uid.isNotBlank()) {
+                    try {
+                        firebaseFirestoreService.saveTractor(uid, t.copy(id = tractorId))
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                    }
+                }
+                triggerSync()
+            } finally {
+                _isCrudLoading.value = false
+                _crudLoadingMessage.value = ""
             }
-            triggerSync()
         }
     }
 
     fun updateTractor(tractor: Tractor) {
         viewModelScope.launch {
-            val updated = tractor.copy(updatedAt = System.currentTimeMillis(), syncStatus = "PENDING")
-            repository.updateTractor(updated)
-            setTractorName(tractor.name)
-            addLog("Updated Tractor: ${tractor.name}.")
-            val uid = firebaseAuthService.userId ?: _firebaseUserId.value
-            if (uid.isNotBlank()) {
-                firebaseFirestoreService.saveTractor(uid, updated)
+            _isCrudLoading.value = true
+            _crudLoadingMessage.value = "Updating Tractor..."
+            try {
+                val updated = tractor.copy(updatedAt = System.currentTimeMillis(), syncStatus = "UPDATED")
+                repository.updateTractor(updated)
+                setTractorName(tractor.name)
+                addLog("Updated Tractor: ${tractor.name}.")
+                val uid = firebaseAuthService.userId ?: _firebaseUserId.value
+                if (uid.isNotBlank()) {
+                    try {
+                        firebaseFirestoreService.saveTractor(uid, updated)
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                    }
+                }
+                triggerSync()
+            } finally {
+                _isCrudLoading.value = false
+                _crudLoadingMessage.value = ""
             }
-            triggerSync()
         }
     }
 
     fun deleteTractor(id: Long) {
         viewModelScope.launch {
-            val t = repository.getTractorById(id)
-            repository.deleteTractor(id)
-            setTractorName("")
-            addLog("Deleted Tractor.")
-            val uid = firebaseAuthService.userId ?: _firebaseUserId.value
-            if (uid.isNotBlank() && t != null) {
-                firebaseFirestoreService.saveTractor(uid, t.copy(isDeleted = true, updatedAt = System.currentTimeMillis()))
+            _isCrudLoading.value = true
+            _crudLoadingMessage.value = "Deleting Tractor..."
+            try {
+                // Delete from local SQLite
+                repository.deleteTractor(id)
+                setTractorName("")
+                addLog("Deleted Tractor.")
+
+                // Simultaneously delete from Firestore
+                val uid = firebaseAuthService.userId ?: _firebaseUserId.value
+                if (uid.isNotBlank()) {
+                    try {
+                        firebaseFirestoreService.deleteTractor(uid, id)
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                    }
+                }
+                triggerSync()
+            } finally {
+                _isCrudLoading.value = false
+                _crudLoadingMessage.value = ""
             }
-            triggerSync()
         }
     }
 
@@ -1106,23 +1550,26 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun triggerSync() {
         setDatabaseChangedToday(true)
         val uid = firebaseAuthService.userId ?: _firebaseUserId.value
-        val isDrive = prefs.getBoolean("google_drive_connected", false)
-        if (uid.isNotBlank() || isDrive) {
+        val email = _firebaseUserEmail.value
+        val name = _firebaseUserName.value
+        if (uid.isNotBlank()) {
             autoSyncJob?.cancel()
             autoSyncJob = viewModelScope.launch {
                 _firebaseSyncStatus.value = "SYNCING"
                 kotlinx.coroutines.delay(800) // Debounce batching rapid user inputs
                 if (uid.isNotBlank()) {
+                    firebaseFirestoreService.saveUserProfile(
+                        userId = uid,
+                        email = email,
+                        name = name,
+                        tractorName = getTractorName()
+                    )
                     firebaseFirestoreService.syncBidirectional(
                         userId = uid,
                         repository = repository,
                         getSettings = { getSettingsMap() },
                         applySettings = { applySettingsMap(it) }
                     )
-                }
-                if (isDrive) {
-                    com.example.services.backup.BackupService.performBackup(getApplication(), repository)
-                    refreshDriveBackups()
                 }
                 _lastFirebaseSyncTime.value = System.currentTimeMillis()
                 prefs.edit().putLong("last_firebase_sync_time", _lastFirebaseSyncTime.value).apply()
@@ -1176,28 +1623,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         return cal.timeInMillis
     }
 
-    // Google Drive Backup & Restore integration (WhatsApp-like)
-    private val _googleDriveConnected = MutableStateFlow(prefs.getBoolean("google_drive_connected", false))
-    val googleDriveConnected = _googleDriveConnected.asStateFlow()
-
-    private val _googleDriveAccountEmail = MutableStateFlow(prefs.getString("google_drive_account_email", "") ?: "")
-    val googleDriveAccountEmail = _googleDriveAccountEmail.asStateFlow()
-
-    private val _googleDriveAccountName = MutableStateFlow(prefs.getString("google_drive_account_name", "") ?: "")
-    val googleDriveAccountName = _googleDriveAccountName.asStateFlow()
-
-    private val _googleDriveAccountId = MutableStateFlow(prefs.getString("google_drive_account_id", "") ?: "")
-    val googleDriveAccountId = _googleDriveAccountId.asStateFlow()
-
-    private val _googleDriveLastBackupTime = MutableStateFlow(prefs.getLong("google_drive_last_backup_time", 0L))
-    val googleDriveLastBackupTime = _googleDriveLastBackupTime.asStateFlow()
-
-    private val _googleDriveLastBackupSize = MutableStateFlow(prefs.getString("google_drive_last_backup_size", "0 B") ?: "0 B")
-    val googleDriveLastBackupSize = _googleDriveLastBackupSize.asStateFlow()
-
-    private val _autoBackupEnabled = MutableStateFlow(prefs.getBoolean("auto_backup_enabled", true))
-    val autoBackupEnabled = _autoBackupEnabled.asStateFlow()
-
+    // Local Device Storage Backup & Restore
     private val _localAutoBackupEnabled = MutableStateFlow(prefs.getBoolean("local_auto_backup_enabled", true))
     val localAutoBackupEnabled = _localAutoBackupEnabled.asStateFlow()
 
@@ -1218,93 +1644,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _isRestoreInProgress = MutableStateFlow(false)
     val isRestoreInProgress = _isRestoreInProgress.asStateFlow()
-
-    private val _driveBackupsList = MutableStateFlow<List<com.example.services.backup.DriveBackupItem>>(emptyList())
-    val driveBackupsList = _driveBackupsList.asStateFlow()
-
-    fun checkForExistingBackupAndRestore(onResult: (Boolean) -> Unit) {
-        viewModelScope.launch {
-            try {
-                val driveService = com.example.services.backup.GoogleDriveService(getApplication())
-                val folderId = driveService.getOrCreateFolder("TractorMate_Backup")
-                if (folderId != null) {
-                    val list = driveService.listBackups(folderId)
-                    if (list.isNotEmpty()) {
-                        val mostRecentBackup = list.first()
-                        addLog("Existing backup found on Google Drive: ${mostRecentBackup.name}. Restoring automatically...")
-                        _isRestoreInProgress.value = true
-                        _syncing.value = true
-                        val result = com.example.services.backup.RestoreService.performRestore(getApplication(), mostRecentBackup.fileId)
-                        if (result.isSuccess) {
-                            addLog("Auto-restore success! Reloading SQLite database.")
-                            val newDb = AppDatabase.getDatabase(getApplication())
-                            repository = AppRepository(newDb)
-                            repositoryState.value = repository
-                            updateRegistrationTimeIfEarlier()
-                            notifyPreferencesUpdated()
-                            _driveBackupsList.value = list
-                            _isRestoreInProgress.value = false
-                            _syncing.value = false
-                            onResult(true)
-                            return@launch
-                        } else {
-                            addLog("Auto-restore failed: ${result.exceptionOrNull()?.message}")
-                        }
-                    }
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
-                addLog("Check for existing backup failed with exception: ${e.message}")
-            }
-            _isRestoreInProgress.value = false
-            _syncing.value = false
-            onResult(false)
-        }
-    }
-
-    fun connectGoogleDrive(name: String, email: String, accountId: String = "", onFinished: ((Boolean) -> Unit)? = null) {
-        prefs.edit()
-            .putBoolean("google_drive_connected", true)
-            .putString("google_drive_account_email", email)
-            .putString("google_drive_account_name", name)
-            .putString("google_drive_account_id", accountId)
-            .apply()
-        _googleDriveConnected.value = true
-        _googleDriveAccountEmail.value = email
-        _googleDriveAccountName.value = name
-        _googleDriveAccountId.value = accountId
-        addLog("Google Drive Account connected: $email")
-        
-        checkForExistingBackupAndRestore { restored ->
-            if (!restored) {
-                refreshDriveBackups()
-                if (isOnboardingCompleted()) {
-                    performManualBackup(getApplication())
-                }
-            }
-            onFinished?.invoke(restored)
-        }
-    }
-
-    fun disconnectGoogleDrive() {
-        prefs.edit()
-            .putBoolean("google_drive_connected", false)
-            .putString("google_drive_account_email", "")
-            .putString("google_drive_account_name", "")
-            .putString("google_drive_account_id", "")
-            .apply()
-        _googleDriveConnected.value = false
-        _googleDriveAccountEmail.value = ""
-        _googleDriveAccountName.value = ""
-        _googleDriveAccountId.value = ""
-        _driveBackupsList.value = emptyList()
-        addLog("Google Drive Account disconnected.")
-    }
-
-    fun setAutoBackupEnabled(enabled: Boolean) {
-        prefs.edit().putBoolean("auto_backup_enabled", enabled).apply()
-        _autoBackupEnabled.value = enabled
-    }
 
     fun setLocalAutoBackupEnabled(enabled: Boolean) {
         prefs.edit().putBoolean("local_auto_backup_enabled", enabled).apply()
@@ -1330,78 +1669,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         setDatabaseChangedToday(true)
     }
 
-    fun performManualBackup(context: android.content.Context, onResult: (Result<String>) -> Unit = {}) {
-        viewModelScope.launch {
-            _isBackupInProgress.value = true
-            _syncing.value = true
-            addLog("Manual Backup started...")
-            
-            val result = com.example.services.backup.BackupService.performBackup(context, repository)
-            
-            if (result.isSuccess) {
-                val dbFile = context.getDatabasePath("tractor_manager_database")
-                val sizeInBytes = if (dbFile.exists()) dbFile.length() else 0L
-                val sizeStr = formatFileSize(sizeInBytes)
-                val currentTime = System.currentTimeMillis()
-                
-                prefs.edit()
-                    .putLong("google_drive_last_backup_time", currentTime)
-                    .putString("google_drive_last_backup_size", sizeStr)
-                    .putBoolean("database_changed_today", false)
-                    .apply()
-                
-                _googleDriveLastBackupTime.value = currentTime
-                _googleDriveLastBackupSize.value = sizeStr
-                
-                addLog("Manual Backup success. File: ${result.getOrNull()}")
-                refreshDriveBackups()
-                onResult(result)
-            } else {
-                val ex = result.exceptionOrNull()
-                addLog("Manual Backup failed: ${ex?.message}")
-                onResult(result)
-            }
-            _isBackupInProgress.value = false
-            _syncing.value = false
-        }
-    }
-
     fun triggerAutoBackup() {
-        val googleDriveConnected = prefs.getBoolean("google_drive_connected", false)
-        val googleDriveAutoBackupEnabled = prefs.getBoolean("auto_backup_enabled", true)
         val localAutoBackupEnabled = prefs.getBoolean("local_auto_backup_enabled", true)
         val changed = prefs.getBoolean("database_changed_today", false)
         
         if (!changed) return
 
-        // 1. Perform Google Drive auto backup if connected and enabled
-        if (googleDriveConnected && googleDriveAutoBackupEnabled) {
-            viewModelScope.launch {
-                addLog("Google Drive Auto Backup triggered in background...")
-                val result = com.example.services.backup.BackupService.performBackup(getApplication(), repository)
-                
-                if (result.isSuccess) {
-                    val dbFile = getApplication<android.app.Application>().getDatabasePath("tractor_manager_database")
-                    val sizeInBytes = if (dbFile.exists()) dbFile.length() else 0L
-                    val sizeStr = formatFileSize(sizeInBytes)
-                    val currentTime = System.currentTimeMillis()
-
-                    prefs.edit()
-                        .putLong("google_drive_last_backup_time", currentTime)
-                        .putString("google_drive_last_backup_size", sizeStr)
-                        .putBoolean("database_changed_today", false)
-                        .apply()
-
-                    _googleDriveLastBackupTime.value = currentTime
-                    _googleDriveLastBackupSize.value = sizeStr
-                    addLog("Google Drive Auto Backup completed successfully in background.")
-                } else {
-                    addLog("Google Drive Auto Backup failed: ${result.exceptionOrNull()?.message}")
-                }
-            }
-        }
-
-        // 2. Perform Local Folder auto backup if enabled
+        // Perform Local Folder auto backup if enabled
         if (localAutoBackupEnabled) {
             viewModelScope.launch(Dispatchers.IO) {
                 try {
@@ -1481,43 +1755,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun refreshDriveBackups() {
-        if (!prefs.getBoolean("google_drive_connected", false)) return
-        viewModelScope.launch {
-            val driveService = com.example.services.backup.GoogleDriveService(getApplication())
-            val folderId = driveService.getOrCreateFolder("TractorMate_Backup")
-            if (folderId != null) {
-                val list = driveService.listBackups(folderId)
-                _driveBackupsList.value = list
-            }
-        }
-    }
-
-    fun restoreBackup(fileId: String, onResult: (Result<Boolean>) -> Unit) {
-        viewModelScope.launch {
-            _isRestoreInProgress.value = true
-            _syncing.value = true
-            addLog("Restore initiated...")
-            
-            val result = com.example.services.backup.RestoreService.performRestore(getApplication(), fileId)
-            if (result.isSuccess) {
-                addLog("Restore success! Reloading SQLite database.")
-                val newDb = AppDatabase.getDatabase(getApplication())
-                repository = AppRepository(newDb)
-                repositoryState.value = repository
-                updateRegistrationTimeIfEarlier()
-                ensureTractorTableIsPopulated()
-                notifyPreferencesUpdated()
-                onResult(result)
-            } else {
-                addLog("Restore failed: ${result.exceptionOrNull()?.message}")
-                onResult(result)
-            }
-            _isRestoreInProgress.value = false
-            _syncing.value = false
-        }
-    }
-
     fun exportLocalBackup(context: android.content.Context, onResult: (Result<File>) -> Unit) {
         viewModelScope.launch(Dispatchers.IO) {
             try {
@@ -1577,30 +1814,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 onResult(result)
             }
             _isRestoreInProgress.value = false
-            _syncing.value = false
-        }
-    }
-
-    fun deleteCloudBackupGoogleDrive(onResult: (Result<Boolean>) -> Unit = {}) {
-        viewModelScope.launch {
-            _syncing.value = true
-            addLog("Contacting Google Drive to delete backup folder...")
-            val driveService = com.example.services.backup.GoogleDriveService(getApplication())
-            val success = driveService.deleteBackupFolder()
-            if (success) {
-                addLog("Google Drive backups deleted successfully.")
-                _driveBackupsList.value = emptyList()
-                prefs.edit()
-                    .putLong("google_drive_last_backup_time", 0L)
-                    .putString("google_drive_last_backup_size", "0 B")
-                    .apply()
-                _googleDriveLastBackupTime.value = 0L
-                _googleDriveLastBackupSize.value = "0 B"
-                onResult(Result.success(true))
-            } else {
-                addLog("Failed to delete backup folder from Google Drive.")
-                onResult(Result.failure(Exception("Failed to delete backup folder")))
-            }
             _syncing.value = false
         }
     }

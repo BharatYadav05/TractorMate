@@ -14,7 +14,7 @@ android {
   compileSdk { version = release(36) { minorApiLevel = 1 } }
 
   defaultConfig {
-    applicationId = "com.aistudio.tractormanager.pwxntq"
+    applicationId = "com.aistudio.tractormanager.vzkpyr"
     minSdk = 24
     targetSdk = 36
     versionCode = 1
@@ -103,18 +103,10 @@ dependencies {
   implementation(libs.coil.compose)
   implementation(libs.converter.moshi)
   implementation(libs.play.services.auth)
-  implementation(libs.google.api.services.drive) {
-    exclude(group = "org.apache.httpcomponents")
-  }
-  implementation(libs.google.api.client.android) {
-    exclude(group = "org.apache.httpcomponents")
-  }
-  implementation(libs.google.api.client) {
-    exclude(group = "org.apache.httpcomponents")
-  }
-  implementation(libs.google.http.client.gson) {
-    exclude(group = "org.apache.httpcomponents")
-  }
+  // implementation(libs.google.api.services.drive)
+  // implementation(libs.google.api.client.android)
+  // implementation(libs.google.api.client)
+  // implementation(libs.google.http.client.gson)
   implementation(libs.firebase.ai)
   implementation(libs.firebase.firestore)
   implementation(libs.firebase.auth)

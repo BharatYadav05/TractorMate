@@ -35,10 +35,10 @@ class FirebaseFirestoreService(private val context: Context? = null) {
                 context?.let { ctx ->
                     if (FirebaseApp.getApps(ctx).isEmpty()) {
                         val options = FirebaseOptions.Builder()
-                            .setApplicationId("1:14694293389:android:b1d1514514a580294aa7c4")
-                            .setApiKey("AIzaSyCf0pekvdqxRCOnT_Ip0mL48l-rniLgWcc")
-                            .setProjectId("tractormate-54881")
-                            .setStorageBucket("tractormate-54881.firebasestorage.app")
+                            .setApplicationId("1:934962375619:android:20ff1ec39c23a63b78ab76")
+                            .setApiKey("AIzaSyCxodaqCoLY_W3JZgH5zR61a9no-38rPxs")
+                            .setProjectId("tractormate65")
+                            .setStorageBucket("tractormate65.firebasestorage.app")
                             .build()
                         FirebaseApp.initializeApp(ctx, options)
                     }
@@ -60,6 +60,35 @@ class FirebaseFirestoreService(private val context: Context? = null) {
     private fun getExpensesCollection(userId: String): CollectionReference? = getUserDoc(userId)?.collection("expenses")
     private fun getTractorsCollection(userId: String): CollectionReference? = getUserDoc(userId)?.collection("tractors")
     private fun getSettingsDoc(userId: String): DocumentReference? = getUserDoc(userId)?.collection("settings")?.document("profile")
+
+    // --- User Profile Document in Firestore (Appears directly in Firebase Console) ---
+    suspend fun saveUserProfile(
+        userId: String,
+        email: String,
+        name: String,
+        tractorName: String = "",
+        extraStats: Map<String, Any> = emptyMap()
+    ) = withContext(Dispatchers.IO) {
+        try {
+            val doc = getUserDoc(userId) ?: return@withContext
+            val userMap = hashMapOf<String, Any>(
+                "userId" to userId,
+                "email" to email,
+                "name" to name,
+                "tractorName" to tractorName,
+                "lastActive" to System.currentTimeMillis(),
+                "app" to "TractorMate",
+                "synced" to true
+            )
+            if (extraStats.isNotEmpty()) {
+                userMap.putAll(extraStats)
+            }
+            doc.set(userMap, SetOptions.merge()).await()
+            Log.d(tag, "Saved root user profile for $email (UID: $userId) to Firestore")
+        } catch (e: Exception) {
+            Log.e(tag, "Error saving user profile doc in Firestore", e)
+        }
+    }
 
     // --- Granular Writes ---
 
@@ -186,6 +215,69 @@ class FirebaseFirestoreService(private val context: Context? = null) {
             Log.d(tag, "Saved tractor ${tractor.id} to Firestore for user $userId")
         } catch (e: Exception) {
             Log.e(tag, "Error saving tractor ${tractor.id}", e)
+        }
+    }
+
+    suspend fun deleteFarmer(userId: String, farmerId: Long) = withContext(Dispatchers.IO) {
+        try {
+            getFarmersCollection(userId)?.document(farmerId.toString())?.delete()?.await()
+            getFieldsCollection(userId)?.whereEqualTo("farmerId", farmerId)?.get()?.await()?.documents?.forEach {
+                try { it.reference.delete().await() } catch (e: Exception) {}
+            }
+            getWorkEntriesCollection(userId)?.whereEqualTo("farmerId", farmerId)?.get()?.await()?.documents?.forEach {
+                try { it.reference.delete().await() } catch (e: Exception) {}
+            }
+            getPaymentsCollection(userId)?.whereEqualTo("farmerId", farmerId)?.get()?.await()?.documents?.forEach {
+                try { it.reference.delete().await() } catch (e: Exception) {}
+            }
+            Log.d(tag, "Deleted farmer $farmerId and associated records from Firestore")
+        } catch (e: Exception) {
+            Log.e(tag, "Error deleting farmer $farmerId from Firestore", e)
+        }
+    }
+
+    suspend fun deleteField(userId: String, fieldId: Long) = withContext(Dispatchers.IO) {
+        try {
+            getFieldsCollection(userId)?.document(fieldId.toString())?.delete()?.await()
+            Log.d(tag, "Deleted field $fieldId from Firestore")
+        } catch (e: Exception) {
+            Log.e(tag, "Error deleting field $fieldId from Firestore", e)
+        }
+    }
+
+    suspend fun deleteWorkEntry(userId: String, workEntryId: Long) = withContext(Dispatchers.IO) {
+        try {
+            getWorkEntriesCollection(userId)?.document(workEntryId.toString())?.delete()?.await()
+            Log.d(tag, "Deleted work entry $workEntryId from Firestore")
+        } catch (e: Exception) {
+            Log.e(tag, "Error deleting work entry $workEntryId from Firestore", e)
+        }
+    }
+
+    suspend fun deletePayment(userId: String, paymentId: Long) = withContext(Dispatchers.IO) {
+        try {
+            getPaymentsCollection(userId)?.document(paymentId.toString())?.delete()?.await()
+            Log.d(tag, "Deleted payment $paymentId from Firestore")
+        } catch (e: Exception) {
+            Log.e(tag, "Error deleting payment $paymentId from Firestore", e)
+        }
+    }
+
+    suspend fun deleteExpense(userId: String, expenseId: Long) = withContext(Dispatchers.IO) {
+        try {
+            getExpensesCollection(userId)?.document(expenseId.toString())?.delete()?.await()
+            Log.d(tag, "Deleted expense $expenseId from Firestore")
+        } catch (e: Exception) {
+            Log.e(tag, "Error deleting expense $expenseId from Firestore", e)
+        }
+    }
+
+    suspend fun deleteTractor(userId: String, tractorId: Long) = withContext(Dispatchers.IO) {
+        try {
+            getTractorsCollection(userId)?.document(tractorId.toString())?.delete()?.await()
+            Log.d(tag, "Deleted tractor $tractorId from Firestore")
+        } catch (e: Exception) {
+            Log.e(tag, "Error deleting tractor $tractorId from Firestore", e)
         }
     }
 
