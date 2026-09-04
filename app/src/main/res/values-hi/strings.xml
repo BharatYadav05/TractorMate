@@ -1,0 +1,310 @@
+<resources>
+    <!-- App Information -->
+    <string name="app_name">ट्रैक्टर मेट</string>
+    <string name="app_subtitle">ट्रैक्टर का सच्चा साथी व हिसाब-किताब</string>
+    <string name="online_saved">ऑनलाइन सुरक्षित</string>
+    <string name="updating">अपडेट हो रहा है…</string>
+    <string name="offline_mode">ऑफ़लाइन मोड</string>
+    <string name="offline_mode_banner">बिना इंटरनेट काम कर रहे हैं। इंटरनेट आने पर डेटा अपने आप सिंक हो जाएगा।</string>
+    <string name="no_internet">इंटरनेट कनेक्शन नहीं है</string>
+
+    <!-- Common Actions & Words -->
+    <string name="ok">ठीक है</string>
+    <string name="cancel">रद्द करें</string>
+    <string name="save">सुरक्षित करें</string>
+    <string name="delete">हटाएं</string>
+    <string name="edit">संशोधन करें</string>
+    <string name="next">आगे बढ़ें</string>
+    <string name="back">पीछे</string>
+    <string name="confirm">पुष्टि करें</string>
+    <string name="search">खोजें</string>
+    <string name="loading">लोड हो रहा है…</string>
+    <string name="all">सभी</string>
+    <string name="date">तारीख</string>
+    <string name="notes">विवरण / नोट</string>
+    <string name="amount">राशि</string>
+    <string name="total">कुल</string>
+    <string name="bigha">बीघा</string>
+    <string name="bissa">बिस्वा</string>
+    <string name="acre">एकड़</string>
+    <string name="hours">घंटे</string>
+    <string name="rate">दर (रेट)</string>
+    <string name="rate_per_bigha">दर / बीघा (₹)</string>
+    <string name="rate_per_hour">दर / घंटा (₹)</string>
+    <string name="rate_per_acre">दर / एकड़ (₹)</string>
+    <string name="clear">हटाएं</string>
+    <string name="apply">लागू करें</string>
+    <string name="start_date">प्रारंभिक तारीख</string>
+    <string name="end_date">अंतिम तारीख</string>
+    <string name="status">स्थिति</string>
+    <string name="village">गाँव</string>
+    <string name="phone">फ़ोन</string>
+    <string name="optional">वैकल्पिक</string>
+    <string name="success">सफल</string>
+    <string name="error">त्रुटि</string>
+    <string name="warning">चेतावनी</string>
+    <string name="yes">हाँ</string>
+    <string name="no">नहीं</string>
+
+    <!-- Navigation Tabs -->
+    <string name="tab_home">होम</string>
+    <string name="tab_farmers">किसान</string>
+    <string name="tab_add">नया जोड़ें</string>
+    <string name="tab_reports">रिपोर्ट</string>
+    <string name="tab_settings">सेटिंग्स</string>
+
+    <!-- Backup Folder Prompt -->
+    <string name="backup_folder_title">लोकल बैकअप फ़ोल्डर चुनें</string>
+    <string name="backup_folder_desc">फ़ोन में एक सुरक्षित फ़ोल्डर (जैसे Documents) चुनें ताकि रोज़ाना बिना इंटरनेट के आपके हिसाब-किताब का बैकअप सुरक्षित रहे।</string>
+    <string name="choose_default_folder_btn">फ़ोल्डर चुनें</string>
+    <string name="later_skip">बाद में चुनें</string>
+
+    <!-- Onboarding & Setup -->
+    <string name="welcome_title">ट्रैक्टर मेट में आपका स्वागत है</string>
+    <string name="welcome_subtitle">ट्रैक्टर मालिकों के लिए स्मार्ट डिजिटल बहीखाता व हिसाब डायरी</string>
+    <string name="step_profile">प्रोफ़ाइल</string>
+    <string name="step_tractor">ट्रैक्टर</string>
+    <string name="step_language">भाषा</string>
+    <string name="step_security">सुरक्षा</string>
+    <string name="your_name_label">आपका पूरा नाम / मालिक का नाम</string>
+    <string name="tractor_name_label">ट्रैक्टर का नाम / मॉडल (जैसे: स्वराज 744, महिंद्रा 575)</string>
+    <string name="tractor_no_label">ट्रैक्टर नंबर (जैसे: UP70AB1234)</string>
+    <string name="select_language_title">ऐप की भाषा चुनें</string>
+    <string name="select_language_subtitle">अपनी पसंदीदा भाषा चुनें। इसे आप बाद में सेटिंग्स से भी बदल सकते हैं।</string>
+    <string name="lang_hindi_title">हिन्दी (Hindi)</string>
+    <string name="lang_hindi_desc">गाँव और किसानों के लिए सरल हिन्दी</string>
+    <string name="lang_english_title">English</string>
+    <string name="lang_english_desc">Standard English interface</string>
+    <string name="continue_in_english">Continue in English</string>
+    <string name="continue_in_hindi">हिन्दी में आगे बढ़ें</string>
+    <string name="create_pin_title">सुरक्षा पिन सेट करें</string>
+    <string name="create_pin_subtitle">अपने हिसाब-किताब को सुरक्षित रखने के लिए 4 अंकों का पिन बनाएं।</string>
+    <string name="create_pin_label">4 अंकों का नया पिन डालें</string>
+    <string name="confirm_pin_label">पिन दोबारा दर्ज करें</string>
+    <string name="skip_pin_btn">अभी सुरक्षा छोड़ें</string>
+    <string name="create_profile_btn">शुरू करें</string>
+    <string name="continue_with_google">Google से जारी रखें</string>
+    <string name="email_sign_in_btn">ईमेल से साइन इन करें</string>
+    <string name="restore_backup_btn">पुराना बैकअप रीस्टोर करें</string>
+    <string name="signed_in_as">लॉगिन खाता:</string>
+    <string name="sign_out">लॉग आउट करें</string>
+
+    <!-- Dashboard / Home -->
+    <string name="greeting_hello">नमस्ते</string>
+    <string name="today_summary">आज का हिसाब</string>
+    <string name="today_work">आज का काम</string>
+    <string name="today_cash">नकद वसूली</string>
+    <string name="today_collection">आज का कलेक्शन</string>
+    <string name="overview">कुल व्यापार सारांश</string>
+    <string name="total_pending">कुल बाक़ी रकम (उधारी)</string>
+    <string name="pending_payment">बाक़ी भुगतान</string>
+    <string name="this_month_work">इस महीने का काम</string>
+    <string name="total_farmers">कुल किसान</string>
+    <string name="total_income">कुल कमाई</string>
+    <string name="total_revenue">कुल आय</string>
+    <string name="total_expenses">कुल ख़र्चा</string>
+    <string name="net_profit">शुद्ध मुनाफ़ा</string>
+    <string name="quick_actions">त्वरित कार्य</string>
+    <string name="action_new_work">नया काम</string>
+    <string name="action_payment_recv">रुपये मिले</string>
+    <string name="action_add_farmer">नया किसान</string>
+    <string name="action_record_work">काम दर्ज करें</string>
+    <string name="action_record_payment">भुगतान दर्ज करें</string>
+    <string name="action_add_expense">ख़र्च दर्ज करें</string>
+    <string name="recent_activity">ताज़ा लेन-देन</string>
+    <string name="view_all">सभी देखें</string>
+    <string name="no_recent_activity">हाल ही में कोई लेन-देन नहीं है।</string>
+    <string name="search_placeholder_dashboard">किसान, काम या भुगतान खोजें…</string>
+    <string name="search_results_for">खोज परिणाम:</string>
+    <string name="no_matching_transactions">कोई मिलता-जुलता लेन-देन नहीं मिला।</string>
+    <string name="no_records_entered_yet">अभी तक कोई एंट्री दर्ज नहीं की गई है।</string>
+    <string name="use_bottom_buttons_to_add">नीचे दिए गए + बटन से अपना पहला काम या किसान जोड़ें।</string>
+
+    <!-- Farmers Screen -->
+    <string name="farmer_records_directory">किसान खाता व डायरेक्टरी</string>
+    <string name="search_farmer_placeholder">नाम, गाँव या मोबाइल नंबर से खोजें…</string>
+    <string name="filter_all">सभी</string>
+    <string name="filter_all_status">सभी स्थिति</string>
+    <string name="filter_pending">बाक़ीदार</string>
+    <string name="filter_pending_payments">बाक़ी भुगतान वाले</string>
+    <string name="filter_settled">चुकाए गए</string>
+    <string name="filter_fully_paid">पूरा भुगतान हो चुका</string>
+    <string name="filter_all_villages">सभी गाँव</string>
+    <string name="total_outstanding">कुल उधारी</string>
+    <string name="work_total">कुल काम</string>
+    <string name="paid_total">कुल मिला</string>
+    <string name="pending_due">बाक़ी रकम</string>
+    <string name="village_label">गाँव</string>
+    <string name="mobile_label">मोबाइल</string>
+    <string name="call_btn">फ़ोन करें</string>
+    <string name="whatsapp_btn">व्हाट्सएप</string>
+    <string name="reminder_btn">तगादा भेजें</string>
+    <string name="share_statement">खाता भेजें</string>
+    <string name="add_new_farmer_btn">नया किसान जोड़ें</string>
+    <string name="no_farmers_found">कोई किसान नहीं मिला</string>
+    <string name="no_farmers_match_criteria">चयनित फ़िल्टर के अनुसार कोई किसान नहीं मिला।</string>
+    <string name="add_first_customer_in_add_screen">\'नया जोड़ें\' टैब से अपना पहला किसान जोड़ें।</string>
+    <string name="add_field_for_farmer">खेत जोड़ें -</string>
+    <string name="field_name_label">खेत या चक का नाम</string>
+    <string name="save_field_btn">खेत सुरक्षित करें</string>
+    <string name="delete_customer_title">किसान को हटाएं?</string>
+    <string name="delete_customer_msg">क्या आप सच में इस किसान को हटाना चाहते हैं? किसान से जुड़े सभी काम और भुगतान के रिकॉर्ड भी हमेशा के लिए हट जाएंगे।</string>
+    <string name="edit_farmer_details_title">किसान विवरण में संशोधन</string>
+    <string name="suggested_villages">सुझाए गए गाँव</string>
+    <string name="save_changes_btn">बदलाव सुरक्षित करें</string>
+
+    <!-- Farmer Ledger / Detail -->
+    <string name="farmer_ledger_title">किसान खाता बही</string>
+    <string name="fields_label">खेत / चक</string>
+    <string name="add_field_btn">+ खेत जोड़ें</string>
+    <string name="tab_all_ledger">पूरा बहीखाता</string>
+    <string name="tab_all_transactions">सभी लेन-देन</string>
+    <string name="tab_work_history">काम का विवरण</string>
+    <string name="tab_payment_history">भुगतान का विवरण</string>
+    <string name="download_pdf">PDF खाता डाउनलोड करें</string>
+    <string name="edit_farmer">किसान विवरण बदलें</string>
+    <string name="delete_farmer">किसान खाता हटाएं</string>
+    <string name="delete_farmer_confirm_title">किसान खाता हटाएं?</string>
+    <string name="delete_farmer_confirm_msg">इस किसान के सभी काम व भुगतान रिकॉर्ड हमेशा के लिए मिट जाएंगे।</string>
+
+    <!-- Add Screen -->
+    <string name="tab_add_work">काम दर्ज करें</string>
+    <string name="tab_add_payment">भुगतान दर्ज करें</string>
+    <string name="tab_add_farmer">नया किसान</string>
+    <string name="tab_add_tractor">नया ट्रैक्टर</string>
+    <string name="tab_add_expense">डीज़ल / ख़र्चा</string>
+    <string name="select_farmer_label">किसान / ग्राहक चुनें</string>
+    <string name="select_tractor_label">ट्रैक्टर चुनें</string>
+    <string name="select_implement_label">काम का प्रकार / कृषि यंत्र</string>
+    <string name="work_cultivator">कल्टीवेटर / जुताई</string>
+    <string name="work_rotavator">रोटावेटर / जुताई</string>
+    <string name="work_disc_harrow">हैरो / डिस्क हैरो</string>
+    <string name="work_laser_leveler">लेज़र लैंड लेवलर (माझा)</string>
+    <string name="work_seeding_drill">बुवाई / सीड ड्रिल</string>
+    <string name="work_trolley_haulage">ट्रॉली / ढुलाई / भाड़ा</string>
+    <string name="work_harvester">कंबाइन हार्वेस्टर</string>
+    <string name="work_spraying">कीटनाशक छिड़काव</string>
+    <string name="work_other">अन्य काम</string>
+    <string name="calculation_mode_label">हिसाब का तरीका</string>
+    <string name="mode_area">क्षेत्रफल अनुसार (बीघा / बिस्वा / एकड़)</string>
+    <string name="mode_time">समय अनुसार (घंटे / मिनट)</string>
+    <string name="mode_fixed">एकमुश्त तय दर (ठेका)</string>
+    <string name="area_label">कुल रकबा (क्षेत्रफल)</string>
+    <string name="hours_worked_label">काम का कुल समय (घंटे)</string>
+    <string name="calculated_total">कुल काम की रकम</string>
+    <string name="payment_received_now">मौके पर मिला भुगतान (नकद / एडवांस)</string>
+    <string name="payment_mode_cash">नकद</string>
+    <string name="payment_mode_online">ऑनलाइन / UPI</string>
+    <string name="payment_mode_bank">बैंक ट्रांसफर</string>
+    <string name="save_work_entry_btn">काम सुरक्षित करें</string>
+    <string name="save_payment_btn">भुगतान सुरक्षित करें</string>
+    <string name="save_farmer_btn">किसान जोड़ें</string>
+    <string name="save_tractor_btn">ट्रैक्टर जोड़ें</string>
+    <string name="save_expense_btn">ख़र्च सुरक्षित करें</string>
+    <string name="farmer_name_label">किसान का पूरा नाम</string>
+    <string name="farmer_mobile_label">मोबाइल नंबर (10 अंक)</string>
+    <string name="farmer_village_label">गाँव / स्थान</string>
+    <string name="expense_type_label">ख़र्चे की श्रेणी</string>
+    <string name="expense_diesel">डीज़ल ईंधन</string>
+    <string name="expense_maintenance">सर्विस / मोबिल ऑयल / रख-रखाव</string>
+    <string name="expense_repairs">मरम्मत व स्पेयर पार्ट्स</string>
+    <string name="expense_driver_salary">ड्राइवर की मजदूरी / वेतन</string>
+    <string name="expense_other">अन्य ख़र्चा</string>
+    <string name="liters_label">डीज़ल की मात्रा (लीटर)</string>
+    <string name="cost_per_liter">प्रति लीटर दर (₹)</string>
+
+    <!-- Reports Screen -->
+    <string name="reports_title">हिसाब-किताब व PDF रिपोर्ट</string>
+    <string name="report_type_pending">बाक़ी उधारी रिपोर्ट</string>
+    <string name="report_type_ledger">किसान खाता विवरण</string>
+    <string name="report_type_work">काम का पूरा ब्यौरा</string>
+    <string name="report_type_expense">ख़र्चा व डीज़ल रिपोर्ट</string>
+    <string name="report_type_monthly">मासिक व्यापार सारांश</string>
+    <string name="select_month">महीना चुनें</string>
+    <string name="generate_pdf_btn">PDF रिपोर्ट बनाएं</string>
+    <string name="share_pdf_btn">PDF शेयर करें</string>
+    <string name="print_pdf_btn">प्रिंट करें</string>
+    <string name="no_records_for_report">चयनित अवधि के लिए कोई रिकॉर्ड उपलब्ध नहीं है।</string>
+
+    <!-- Settings Screen -->
+    <string name="settings_title">सेटिंग्स व प्राथमिकताएं</string>
+    <string name="section_cloud_sync">क्लाउड खाता व बैकअप सिंक</string>
+    <string name="section_local_backup">लोकल फ़ोन स्टोरेज बैकअप</string>
+    <string name="section_security">ऐप सुरक्षा व पिन</string>
+    <string name="section_preferences">ऐप भाषा व डिफ़ॉल्ट दरें</string>
+    <string name="section_tractors">ट्रैक्टर प्रबंधन</string>
+    <string name="section_data_mgmt">डेटा प्रबंधन</string>
+    <string name="app_language_title">ऐप की भाषा</string>
+    <string name="select_language_dialog_title">ऐप की भाषा चुनें</string>
+    <string name="default_rates_title">डिफ़ॉल्ट दरें (रेट)</string>
+    <string name="cultivator_default_rate">कल्टीवेटर डिफ़ॉल्ट रेट (₹ / बीघा)</string>
+    <string name="rotavator_default_rate">रोटावेटर डिफ़ॉल्ट रेट (₹ / बीघा)</string>
+    <string name="save_rates_btn">दरें सुरक्षित करें</string>
+    <string name="change_pin_btn">4 अंकों का सुरक्षा पिन बदलें</string>
+    <string name="remove_pin_btn">पिन सुरक्षा हटाएं</string>
+    <string name="create_local_backup_now">अभी स्टोरेज में बैकअप लें</string>
+    <string name="restore_local_backup_btn">फ़ोन स्टोरेज से बैकअप रीस्टोर करें</string>
+    <string name="auto_backup_toggle">ऐप बंद होने पर ऑटो बैकअप</string>
+    <string name="wifi_only_toggle">केवल Wi-Fi पर क्लाउड सिंक</string>
+    <string name="backup_folder_path">चुना हुआ बैकअप फ़ोल्डर</string>
+    <string name="change_backup_folder">फ़ोल्डर बदलें</string>
+    <string name="last_backup_time">पिछला बैकअप</string>
+    <string name="last_sync_time">पिछला ऑनलाइन सिंक</string>
+    <string name="reset_all_data_title">सभी डेटा हटाएं व रीसेट करें</string>
+    <string name="reset_all_data_desc">फ़ोन से सभी किसान, काम और भुगतान के रिकॉर्ड हमेशा के लिए मिटाएं।</string>
+    <string name="reset_all_data_confirm">सब कुछ हटाएं</string>
+    <string name="reset_confirm_msg">क्या आप वाकई सारा डेटा मिटाना चाहते हैं? बिना बैकअप के यह वापस नहीं आ सकेगा।</string>
+
+    <!-- PIN Lock Screen -->
+    <string name="pin_lock_title">ऐप पिन दर्ज करें</string>
+    <string name="pin_lock_subtitle">ट्रैक्टर मेट खोलने के लिए अपना 4 अंकों का पिन डालें</string>
+    <string name="forgot_pin">पिन भूल गए? / बायोमेट्रिक से खोलें</string>
+    <string name="incorrect_pin">गलत पिन! कृपया पुनः प्रयास करें।</string>
+    <string name="pin_success">पिन सत्यापित हुआ</string>
+    <string name="biometric_prompt_title">ट्रैक्टर मेट अनलॉक करें</string>
+    <string name="biometric_prompt_subtitle">फ़िंगरप्रिंट या चेहरे की पहचान से खोलें</string>
+    <string name="device_security_required">फ़ोन में सुरक्षा लॉक आवश्यक है</string>
+    <string name="device_security_msg">पिन रीसेट करने के लिए कृपया अपने फ़ोन की सेटिंग्स में स्क्रीन लॉक (फ़िंगरप्रिंट, पिन, पैटर्न) चालू करें।</string>
+
+    <!-- Auth Dialog -->
+    <string name="auth_sign_in_title">अपने खाते में लॉगिन करें</string>
+    <string name="auth_register_title">नया खाता बनाएं</string>
+    <string name="email_label">ईमेल पता</string>
+    <string name="password_label">पासवर्ड</string>
+    <string name="confirm_password_label">पासवर्ड की पुष्टि करें</string>
+    <string name="forgot_password">पासवर्ड भूल गए?</string>
+    <string name="switch_to_register">खाता नहीं है? यहाँ रजिस्टर करें</string>
+    <string name="switch_to_sign_in">पहले से खाता है? लॉगिन करें</string>
+    <string name="continue_offline">बिना लॉगिन जारी रखें</string>
+    <string name="account_conflict_title">खाते में पहले से डेटा मौजूद है</string>
+    <string name="account_conflict_msg">इस Google खाते में पहले से ऑनलाइन डेटा है। कृपया दूसरा खाता चुनें ताकि आपके मौजूदा रिकॉर्ड सुरक्षित रहें।</string>
+
+    <!-- Reminders & Messages -->
+    <string name="reminder_message_template">आदरणीय %1$s जी, %2$s की तरफ से ट्रैक्टर काम के बाक़ी ₹%3$s का विनम्र स्मरण। कृपया सुविधानुसार भुगतान कराने का कष्ट करें। धन्यवाद!</string>
+    <string name="statement_shared_successfully">खाता सफलतापूर्वक शेयर किया गया</string>
+    <string name="backup_created_success">बैकअप सफलतापूर्वक बन गया!</string>
+    <string name="backup_restore_success">बैकअप सफलतापूर्वक रीस्टोर हो गया!</string>
+    <string name="backup_restore_failed">बैकअप रीस्टोर नहीं हो सका। कृपया फ़ाइल जांचें।</string>
+    <string name="work_saved_success">काम का रिकॉर्ड सुरक्षित हो गया!</string>
+    <string name="payment_saved_success">भुगतान का रिकॉर्ड सुरक्षित हो गया!</string>
+    <string name="farmer_saved_success">किसान प्रोफ़ाइल सुरक्षित हो गई!</string>
+    <string name="rates_updated_success">डिफ़ॉल्ट दरें सफलतापूर्वक अपडेट हो गईं!</string>
+    <string name="pin_saved_success">सुरक्षा पिन सुरक्षित हो गया!</string>
+    <string name="pin_removed_success">सुरक्षा पिन हटा दिया गया।</string>
+
+    <!-- PDF Column Headers -->
+    <string name="pdf_s_no">क्र.सं.</string>
+    <string name="pdf_farmer_name">किसान का नाम</string>
+    <string name="pdf_village">गाँव</string>
+    <string name="pdf_work_type">काम का प्रकार</string>
+    <string name="pdf_area_time">क्षेत्रफल / समय</string>
+    <string name="pdf_rate">दर</string>
+    <string name="pdf_billed">कुल बिल (₹)</string>
+    <string name="pdf_paid">जमा राशि (₹)</string>
+    <string name="pdf_balance">बाक़ी (₹)</string>
+    <string name="pdf_total_billed">कुल काम</string>
+    <string name="pdf_total_paid">कुल भुगतान</string>
+    <string name="pdf_net_due">शुद्ध बाक़ी उधारी</string>
+    <string name="pdf_page">पृष्ठ</string>
+    <string name="pdf_generated_on">रिपोर्ट तारीख</string>
+</resources>

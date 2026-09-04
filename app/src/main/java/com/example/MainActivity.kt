@@ -1,23 +1,31 @@
 package com.example
 
+import android.content.Context
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.activity.viewModels
+import androidx.appcompat.app.AppCompatActivity
 import com.example.ui.screens.AppNavigation
 import com.example.ui.theme.MyApplicationTheme
 import com.example.ui.viewmodel.AppViewModel
+import com.example.utils.LocaleHelper
 
-class MainActivity : androidx.fragment.app.FragmentActivity() {
-  private lateinit var viewModel: AppViewModel
+class MainActivity : AppCompatActivity() {
+  private val viewModel: AppViewModel by viewModels()
+
+  override fun attachBaseContext(newBase: Context) {
+    val savedLang = LocaleHelper.getSavedLanguageCode(newBase)
+    super.attachBaseContext(LocaleHelper.wrapContext(newBase, savedLang))
+  }
 
   override fun onCreate(savedInstanceState: Bundle?) {
+    val savedLang = LocaleHelper.getSavedLanguageCode(this)
+    LocaleHelper.applyLocale(this, savedLang)
     super.onCreate(savedInstanceState)
     enableEdgeToEdge()
     setContent {
       MyApplicationTheme {
-        viewModel = viewModel()
         AppNavigation(viewModel)
       }
     }
@@ -25,8 +33,11 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
   override fun onStop() {
     super.onStop()
-    if (::viewModel.isInitialized) {
+    try {
       viewModel.triggerAutoBackup()
+    } catch (e: Exception) {
+      e.printStackTrace()
     }
   }
 }
+

@@ -5,6 +5,10 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.*
+import com.example.utils.AppLanguage
+import com.example.utils.LocaleHelper
+import com.example.utils.LocalizationManager
+import com.example.utils.TranslationStrings
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
@@ -89,6 +93,22 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private var repository: AppRepository = AppRepository(AppDatabase.getDatabase(application))
     private val repositoryState = MutableStateFlow(repository)
     private val prefs = application.getSharedPreferences("tractor_prefs", android.content.Context.MODE_PRIVATE)
+
+    fun getSavedLanguage(): AppLanguage {
+        return LocaleHelper.getSavedLanguage(getApplication())
+    }
+
+    private val _currentLanguage = MutableStateFlow(getSavedLanguage())
+    val currentLanguage: StateFlow<AppLanguage> = _currentLanguage.asStateFlow()
+
+    fun setLanguage(language: AppLanguage) {
+        LocaleHelper.setLanguage(getApplication(), language)
+        _currentLanguage.value = language
+    }
+
+    fun getStrings(): TranslationStrings {
+        return LocalizationManager.getStrings(_currentLanguage.value)
+    }
 
     fun isOnboardingCompleted(): Boolean = prefs.getBoolean("onboarding_completed", false)
     fun setOnboardingCompleted(completed: Boolean) {

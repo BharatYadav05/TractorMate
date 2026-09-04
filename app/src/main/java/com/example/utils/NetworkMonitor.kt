@@ -54,7 +54,11 @@ class NetworkMonitor(context: Context) {
         // Send initial state immediately
         trySend(isCurrentlyOnline())
 
-        cm.registerNetworkCallback(request, callback)
+        try {
+            cm.registerNetworkCallback(request, callback)
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
 
         awaitClose {
             try {
