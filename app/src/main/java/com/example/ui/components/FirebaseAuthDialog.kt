@@ -30,7 +30,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.graphics.Color
 import com.example.ui.viewmodel.AppViewModel
+import com.example.utils.AppLanguage
+import com.example.utils.LocalAppLanguage
+import com.example.utils.LocalAppStrings
 
 enum class AuthDialogMode {
     SIGN_IN,
@@ -48,6 +52,8 @@ fun FirebaseAuthDialog(
 ) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
+    val S = LocalAppStrings.current
+    val currentLanguage = LocalAppLanguage.current
 
     var currentMode by remember { mutableStateOf(initialMode) }
 
@@ -89,6 +95,56 @@ fun FirebaseAuthDialog(
                     .verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                // Top Row with Language Switcher Toggle
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(3.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = if (currentLanguage == AppLanguage.ENGLISH) MaterialTheme.colorScheme.primary else Color.Transparent,
+                                modifier = Modifier
+                                    .clickable { viewModel.setLanguage(AppLanguage.ENGLISH) }
+                                    .testTag("auth_lang_toggle_en")
+                            ) {
+                                Text(
+                                    text = "EN",
+                                    color = if (currentLanguage == AppLanguage.ENGLISH) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = if (currentLanguage == AppLanguage.HINDI) MaterialTheme.colorScheme.primary else Color.Transparent,
+                                modifier = Modifier
+                                    .clickable { viewModel.setLanguage(AppLanguage.HINDI) }
+                                    .testTag("auth_lang_toggle_hi")
+                            ) {
+                                Text(
+                                    text = "हिन्दी",
+                                    color = if (currentLanguage == AppLanguage.HINDI) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
                 // Header Icon
                 Box(
                     modifier = Modifier
@@ -114,20 +170,21 @@ fun FirebaseAuthDialog(
                 // Title
                 Text(
                     text = when (currentMode) {
-                        AuthDialogMode.SIGN_IN -> "Welcome Back"
-                        AuthDialogMode.SIGN_UP -> "Create Account"
-                        AuthDialogMode.FORGOT_PASSWORD -> "Reset Password"
+                        AuthDialogMode.SIGN_IN -> S.welcomeBack
+                        AuthDialogMode.SIGN_UP -> S.tabRegister
+                        AuthDialogMode.FORGOT_PASSWORD -> S.resetPasswordTitle
                     },
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center
                 )
 
                 Text(
                     text = when (currentMode) {
-                        AuthDialogMode.SIGN_IN -> "Sign in to keep all your tractor records securely saved"
-                        AuthDialogMode.SIGN_UP -> "Create an account to keep your tractor records securely saved"
-                        AuthDialogMode.FORGOT_PASSWORD -> "Enter your registered email to receive a password reset link"
+                        AuthDialogMode.SIGN_IN -> S.signInSubtitle
+                        AuthDialogMode.SIGN_UP -> S.signUpSubtitle
+                        AuthDialogMode.FORGOT_PASSWORD -> S.forgotPasswordSubtitle
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -148,7 +205,7 @@ fun FirebaseAuthDialog(
                                 currentMode = AuthDialogMode.SIGN_IN
                                 errorMessage = null
                             },
-                            text = { Text("Sign In", fontWeight = FontWeight.SemiBold) }
+                            text = { Text(S.tabSignIn, fontWeight = FontWeight.SemiBold) }
                         )
                         Tab(
                             selected = currentMode == AuthDialogMode.SIGN_UP,
@@ -156,7 +213,7 @@ fun FirebaseAuthDialog(
                                 currentMode = AuthDialogMode.SIGN_UP
                                 errorMessage = null
                             },
-                            text = { Text("Register", fontWeight = FontWeight.SemiBold) }
+                            text = { Text(S.tabRegister, fontWeight = FontWeight.SemiBold) }
                         )
                     }
 
@@ -197,7 +254,7 @@ fun FirebaseAuthDialog(
                             displayName = it
                             errorMessage = null
                         },
-                        label = { Text("Full Name / Tractor Owner") },
+                        label = { Text(S.fullNameOwner) },
                         leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth().testTag("auth_name_input"),
@@ -212,7 +269,7 @@ fun FirebaseAuthDialog(
                         email = it
                         errorMessage = null
                     },
-                    label = { Text("Email Address") },
+                    label = { Text(S.emailAddress) },
                     leadingIcon = { Icon(Icons.Default.Email, contentDescription = null) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(
@@ -231,13 +288,13 @@ fun FirebaseAuthDialog(
                             password = it
                             errorMessage = null
                         },
-                        label = { Text("Password") },
+                        label = { Text(S.password) },
                         leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
                         trailingIcon = {
                             IconButton(onClick = { passwordVisible = !passwordVisible }) {
                                 Icon(
                                     imageVector = if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                                    contentDescription = if (passwordVisible) "Hide password" else "Show password"
+                                    contentDescription = if (passwordVisible) S.hidePassword else S.showPassword
                                 )
                             }
                         },
@@ -260,13 +317,13 @@ fun FirebaseAuthDialog(
                             confirmPassword = it
                             errorMessage = null
                         },
-                        label = { Text("Confirm Password") },
+                        label = { Text(S.confirmPassword) },
                         leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
                         trailingIcon = {
                             IconButton(onClick = { confirmPasswordVisible = !confirmPasswordVisible }) {
                                 Icon(
                                     imageVector = if (confirmPasswordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                                    contentDescription = if (confirmPasswordVisible) "Hide password" else "Show password"
+                                    contentDescription = if (confirmPasswordVisible) S.hidePassword else S.showPassword
                                 )
                             }
                         },
@@ -297,7 +354,7 @@ fun FirebaseAuthDialog(
                             contentPadding = PaddingValues(0.dp)
                         ) {
                             Text(
-                                "Forgot Password?",
+                                S.forgotPassword,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.primary
                             )
@@ -313,51 +370,51 @@ fun FirebaseAuthDialog(
                         focusManager.clearFocus()
                         val trimmedEmail = email.trim()
                         if (!validateEmail(trimmedEmail)) {
-                            errorMessage = "Please enter a valid email address."
+                            errorMessage = S.enterValidEmail
                             return@Button
                         }
 
                         when (currentMode) {
                             AuthDialogMode.SIGN_IN -> {
                                 if (password.isBlank()) {
-                                    errorMessage = "Please enter your password."
+                                    errorMessage = S.enterPassword
                                     return@Button
                                 }
                                 isLoading = true
                                 viewModel.signInWithFirebaseEmail(trimmedEmail, password) { result ->
                                     isLoading = false
                                     if (result.isSuccess) {
-                                        Toast.makeText(context, "Signed in successfully!", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, S.signedInSuccess, Toast.LENGTH_SHORT).show()
                                         onSuccess()
                                         onDismiss()
                                     } else {
-                                        errorMessage = result.exceptionOrNull()?.localizedMessage ?: "Failed to sign in. Please verify credentials."
+                                        errorMessage = result.exceptionOrNull()?.localizedMessage ?: S.failedToSignIn
                                     }
                                 }
                             }
                             AuthDialogMode.SIGN_UP -> {
                                 val trimmedName = displayName.trim()
                                 if (trimmedName.isBlank()) {
-                                    errorMessage = "Please enter your name."
+                                    errorMessage = S.enterYourName
                                     return@Button
                                 }
                                 if (password.length < 6) {
-                                    errorMessage = "Password must be at least 6 characters."
+                                    errorMessage = S.passwordMinChars
                                     return@Button
                                 }
                                 if (password != confirmPassword) {
-                                    errorMessage = "Passwords do not match."
+                                    errorMessage = S.passwordsDoNotMatch
                                     return@Button
                                 }
                                 isLoading = true
                                 viewModel.signUpWithFirebaseEmail(trimmedEmail, password, trimmedName) { result ->
                                     isLoading = false
                                     if (result.isSuccess) {
-                                        Toast.makeText(context, "Account created successfully!", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, S.accountCreatedSuccess, Toast.LENGTH_SHORT).show()
                                         onSuccess()
                                         onDismiss()
                                     } else {
-                                        errorMessage = result.exceptionOrNull()?.localizedMessage ?: "Failed to create account. Please try again."
+                                        errorMessage = result.exceptionOrNull()?.localizedMessage ?: S.failedToCreateAccount
                                     }
                                 }
                             }
@@ -366,10 +423,10 @@ fun FirebaseAuthDialog(
                                 viewModel.sendFirebasePasswordReset(trimmedEmail) { result ->
                                     isLoading = false
                                     if (result.isSuccess) {
-                                        Toast.makeText(context, "Password reset email sent. Please check your inbox.", Toast.LENGTH_LONG).show()
+                                        Toast.makeText(context, S.passwordResetSent, Toast.LENGTH_LONG).show()
                                         currentMode = AuthDialogMode.SIGN_IN
                                     } else {
-                                        errorMessage = result.exceptionOrNull()?.localizedMessage ?: "Failed to send reset email."
+                                        errorMessage = result.exceptionOrNull()?.localizedMessage ?: S.failedToSendResetEmail
                                     }
                                 }
                             }
@@ -391,9 +448,9 @@ fun FirebaseAuthDialog(
                     } else {
                         Text(
                             text = when (currentMode) {
-                                AuthDialogMode.SIGN_IN -> "Sign In"
-                                AuthDialogMode.SIGN_UP -> "Create Account"
-                                AuthDialogMode.FORGOT_PASSWORD -> "Send Reset Link"
+                                AuthDialogMode.SIGN_IN -> S.tabSignIn
+                                AuthDialogMode.SIGN_UP -> S.tabRegister
+                                AuthDialogMode.FORGOT_PASSWORD -> S.sendResetLink
                             },
                             fontWeight = FontWeight.Bold,
                             fontSize = 16.sp
@@ -412,7 +469,7 @@ fun FirebaseAuthDialog(
                     ) {
                         Icon(Icons.Default.ArrowBack, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Back to Sign In")
+                        Text(S.backToSignIn)
                     }
                 }
 
@@ -425,7 +482,7 @@ fun FirebaseAuthDialog(
                     shape = RoundedCornerShape(12.dp),
                     enabled = !isLoading
                 ) {
-                    Text("Continue Offline / Close")
+                    Text(S.continueOfflineOrClose)
                 }
             }
         }

@@ -354,12 +354,12 @@ fun SettingsScreen(viewModel: AppViewModel, rootNavController: NavController) {
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                 ) {
-                    Text("Remove")
+                    Text(S.delete)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteTractorDialog = null }) {
-                    Text("Cancel")
+                    Text(S.cancel)
                 }
             }
         )
@@ -379,7 +379,7 @@ fun SettingsScreen(viewModel: AppViewModel, rootNavController: NavController) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Settings & Backup",
+                text = S.settingsTitle,
                 fontWeight = FontWeight.Bold,
                 fontSize = 18.sp,
                 color = MaterialTheme.colorScheme.onPrimary

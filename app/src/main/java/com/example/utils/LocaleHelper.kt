@@ -36,8 +36,15 @@ object LocaleHelper {
         Locale.setDefault(targetLocale)
 
         // Modern runtime locale switching using AppCompatDelegate (works on API 21+ and integrates with Android 13+)
-        val appLocale = LocaleListCompat.forLanguageTags(languageCode)
-        AppCompatDelegate.setApplicationLocales(appLocale)
+        try {
+            val currentLocales = AppCompatDelegate.getApplicationLocales()
+            if (currentLocales.toLanguageTags() != languageCode) {
+                val appLocale = LocaleListCompat.forLanguageTags(languageCode)
+                AppCompatDelegate.setApplicationLocales(appLocale)
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
 
         // Also update configuration directly for immediate resource access
         val resources = context.resources

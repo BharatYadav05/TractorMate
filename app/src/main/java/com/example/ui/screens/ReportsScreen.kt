@@ -675,21 +675,21 @@ fun PendingBalancesReportView(farmers: List<FarmerWithStats>) {
                     Text(S.exportPdf, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             }
-            Row(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)).padding(12.dp)) {
-                Text("${S.farmer} / ${S.village}", modifier = Modifier.weight(1.5f), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                Text(S.total, modifier = Modifier.weight(0.8f), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                Text(S.pendingBalanceLabel, modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 12.sp, textAlign = TextAlign.End)
+            Row(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)).padding(10.dp)) {
+                Text("${S.farmer} / ${S.village}", modifier = Modifier.weight(1.4f), fontWeight = FontWeight.Bold, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(S.total, modifier = Modifier.weight(0.8f), fontWeight = FontWeight.Bold, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(S.pendingBalanceLabel, modifier = Modifier.weight(1.1f), fontWeight = FontWeight.Bold, fontSize = 11.sp, textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(pendingList) { item ->
                     Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                        Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(modifier = Modifier.weight(1.5f)) {
-                                Text(item.farmer.name, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                Text(item.farmer.village, fontSize = 11.sp, color = Color.Gray)
+                        Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1.4f).padding(end = 4.dp)) {
+                                Text(item.farmer.name, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(item.farmer.village, fontSize = 11.sp, color = Color.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
-                            Text("₹${formatCurrency(item.totalWorkAmount)}", modifier = Modifier.weight(0.8f), fontSize = 13.sp)
-                            Text("₹${formatCurrency(item.pendingAmount)}", modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFFC62828), textAlign = TextAlign.End)
+                            Text("₹${formatCurrency(item.totalWorkAmount)}", modifier = Modifier.weight(0.8f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("₹${formatCurrency(item.pendingAmount)}", modifier = Modifier.weight(1.1f), fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color(0xFFC62828), textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -748,14 +748,13 @@ fun LedgerReportView(
                             val name = farmers.find { it.farmer.id == work.farmerId }?.farmer?.name ?: ""
                             Card(modifier = Modifier.fillMaxWidth()) {
                                 Row(modifier = Modifier.padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text("${S.work}: ${work.workType}", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                        Text(name, fontSize = 11.sp, color = Color.Gray)
+                                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                        Text("${S.work}: ${work.workType}", fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(name, fontSize = 11.sp, color = Color.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
-                                    Spacer(modifier = Modifier.width(8.dp))
                                     Column(horizontalAlignment = Alignment.End) {
-                                        Text("₹${formatCurrency(work.amount)}", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                        Text(formatDate(work.date), fontSize = 10.sp, color = Color.Gray)
+                                        Text("₹${formatCurrency(work.amount)}", fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(formatDate(work.date), fontSize = 10.sp, color = Color.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                 }
                             }
@@ -766,14 +765,13 @@ fun LedgerReportView(
                             val name = farmers.find { it.farmer.id == pay.farmerId }?.farmer?.name ?: ""
                             Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
                                 Row(modifier = Modifier.padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text("${S.paid}: ${pay.paymentMethod}", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                                        Text(name, fontSize = 11.sp, color = Color.Gray)
+                                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                        Text("${S.paid}: ${pay.paymentMethod}", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = MaterialTheme.colorScheme.onPrimaryContainer, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(name, fontSize = 11.sp, color = Color.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
-                                    Spacer(modifier = Modifier.width(8.dp))
                                     Column(horizontalAlignment = Alignment.End) {
-                                        Text("+ ₹${formatCurrency(pay.amount)}", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = MaterialTheme.colorScheme.primary)
-                                        Text(formatDate(pay.date), fontSize = 10.sp, color = Color.Gray)
+                                        Text("+ ₹${formatCurrency(pay.amount)}", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(formatDate(pay.date), fontSize = 10.sp, color = Color.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                 }
                             }

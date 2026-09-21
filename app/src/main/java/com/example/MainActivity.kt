@@ -31,6 +31,12 @@ class MainActivity : AppCompatActivity() {
     }
   }
 
+  override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+    super.onConfigurationChanged(newConfig)
+    val savedLang = LocaleHelper.getSavedLanguageCode(this)
+    LocaleHelper.applyLocale(this, savedLang)
+  }
+
   override fun onStop() {
     super.onStop()
     try {

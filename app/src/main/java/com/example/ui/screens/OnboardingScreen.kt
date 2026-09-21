@@ -190,14 +190,16 @@ fun OnboardingScreen(viewModel: AppViewModel, navController: NavController) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(MaterialTheme.colorScheme.background),
+        contentAlignment = Alignment.TopCenter
     ) {
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .widthIn(max = 560.dp)
                 .verticalScroll(rememberScrollState())
-                .padding(24.dp),
+                .padding(horizontal = 24.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -228,6 +230,49 @@ fun OnboardingScreen(viewModel: AppViewModel, navController: NavController) {
                 textAlign = TextAlign.Center
             )
 
+            // Prominent English / Hindi Language Toggle for Signup & Onboarding
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                modifier = Modifier.padding(vertical = 4.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = if (currentLanguage == AppLanguage.ENGLISH) MaterialTheme.colorScheme.primary else Color.Transparent,
+                        modifier = Modifier
+                            .clickable { viewModel.setLanguage(AppLanguage.ENGLISH) }
+                            .testTag("onboarding_top_lang_en")
+                    ) {
+                        Text(
+                            text = "English",
+                            color = if (currentLanguage == AppLanguage.ENGLISH) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = if (currentLanguage == AppLanguage.HINDI) MaterialTheme.colorScheme.primary else Color.Transparent,
+                        modifier = Modifier
+                            .clickable { viewModel.setLanguage(AppLanguage.HINDI) }
+                            .testTag("onboarding_top_lang_hi")
+                    ) {
+                        Text(
+                            text = "हिन्दी",
+                            color = if (currentLanguage == AppLanguage.HINDI) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+            }
+
             // Step Indicator Badge
             Surface(
                 shape = RoundedCornerShape(12.dp),
@@ -235,9 +280,9 @@ fun OnboardingScreen(viewModel: AppViewModel, navController: NavController) {
             ) {
                 Text(
                     text = when (currentStep) {
-                        1 -> if (currentLanguage == AppLanguage.HINDI) "चरण 1/3: प्रोफ़ाइल विवरण" else "Step 1/3: Profile Details"
-                        2 -> if (currentLanguage == AppLanguage.HINDI) "चरण 2/3: भाषा चुनें" else "Step 2/3: Choose Language"
-                        else -> if (currentLanguage == AppLanguage.HINDI) "चरण 3/3: सुरक्षा पिन" else "Step 3/3: Security PIN"
+                        1 -> S.stepProfileDetails
+                        2 -> S.stepChooseLanguage
+                        else -> S.stepSecurityPin
                     },
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
@@ -248,7 +293,7 @@ fun OnboardingScreen(viewModel: AppViewModel, navController: NavController) {
 
             if (currentStep == 1) {
                 Text(
-                    text = if (currentLanguage == AppLanguage.HINDI) "ऑफ़लाइन हिसाब-किताब शुरू करने के लिए अपना विवरण दर्ज करें।" else "Let's set up your profile to start recording works offline safely.",
+                    text = S.onboardingProfileDesc,
                     fontSize = 14.sp,
                     color = Color.Gray,
                     textAlign = TextAlign.Center,
@@ -260,7 +305,7 @@ fun OnboardingScreen(viewModel: AppViewModel, navController: NavController) {
                 OutlinedTextField(
                     value = ownerName,
                     onValueChange = { if (it.length <= 20) ownerName = capitalizeWords(filterTextOnly(it)) },
-                    label = { Text(if (currentLanguage == AppLanguage.HINDI) "आपका नाम (मालिक)" else "Your Name (Owner)") },
+                    label = { Text(S.yourNameOwnerLabel) },
                     leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
                     modifier = Modifier.fillMaxWidth().testTag("onboarding_owner_name"),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
@@ -270,7 +315,7 @@ fun OnboardingScreen(viewModel: AppViewModel, navController: NavController) {
                 OutlinedTextField(
                     value = tractorName,
                     onValueChange = { if (it.length <= 20) tractorName = capitalizeWords(it) },
-                    label = { Text(if (currentLanguage == AppLanguage.HINDI) "ट्रैक्टर का नाम" else "Tractor Name") },
+                    label = { Text(S.tractorNameInputLabel) },
                     leadingIcon = { Icon(Icons.Default.Build, contentDescription = null) },
                     modifier = Modifier.fillMaxWidth().testTag("onboarding_tractor_name"),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
@@ -280,7 +325,7 @@ fun OnboardingScreen(viewModel: AppViewModel, navController: NavController) {
                 OutlinedTextField(
                     value = regNumber,
                     onValueChange = { regNumber = formatTractorNo(it) },
-                    label = { Text(if (currentLanguage == AppLanguage.HINDI) "ट्रैक्टर नंबर (वैकल्पिक)" else "Tractor No. (Optional)") },
+                    label = { Text(S.tractorNoOptionalLabel) },
                     leadingIcon = { Icon(Icons.Default.Info, contentDescription = null) },
                     modifier = Modifier.fillMaxWidth().testTag("onboarding_tractor_reg"),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
@@ -292,7 +337,7 @@ fun OnboardingScreen(viewModel: AppViewModel, navController: NavController) {
                 Button(
                     onClick = {
                         if (ownerName.isBlank() || tractorName.isBlank()) {
-                            Toast.makeText(context, if (currentLanguage == AppLanguage.HINDI) "कृपया अपना नाम और ट्रैक्टर का नाम दर्ज करें" else "Please enter your name and tractor name", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, S.enterNameAndTractorPrompt, Toast.LENGTH_SHORT).show()
                         } else {
                             currentStep = 2
                         }
@@ -308,7 +353,7 @@ fun OnboardingScreen(viewModel: AppViewModel, navController: NavController) {
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(if (currentLanguage == AppLanguage.HINDI) "आगे बढ़ें (Next)" else "Next", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Text(S.nextStepLabel, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                         Spacer(modifier = Modifier.width(8.dp))
                         Icon(imageVector = Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Next Step")
                     }
@@ -339,7 +384,7 @@ fun OnboardingScreen(viewModel: AppViewModel, navController: NavController) {
                             Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    userDisplayName.ifBlank { "Signed in with Google" },
+                                    userDisplayName.ifBlank { S.signedInSuccess },
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 13.sp,
                                     color = MaterialTheme.colorScheme.primary
@@ -353,7 +398,7 @@ fun OnboardingScreen(viewModel: AppViewModel, navController: NavController) {
                                     }
                                 }
                             ) {
-                                Text("Sign out", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                                Text(S.logOut, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -387,7 +432,7 @@ fun OnboardingScreen(viewModel: AppViewModel, navController: NavController) {
                             )
                         }
                         Spacer(modifier = Modifier.width(10.dp))
-                        Text("Continue with Google", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Text(S.continueWithGoogle, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     }
 
                     Spacer(modifier = Modifier.height(8.dp))
@@ -406,7 +451,7 @@ fun OnboardingScreen(viewModel: AppViewModel, navController: NavController) {
                             tint = MaterialTheme.colorScheme.primary
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Or sign in / register with Email", fontSize = 13.sp)
+                        Text(S.emailAuthPrompt, fontSize = 13.sp)
                     }
                 }
 
@@ -424,7 +469,7 @@ fun OnboardingScreen(viewModel: AppViewModel, navController: NavController) {
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(if (currentLanguage == AppLanguage.HINDI) "बैकअप रिस्टोर करें (Restore)" else "Already have a backup? Restore", fontWeight = FontWeight.Medium)
+                    Text(S.restoreBackupPrompt, fontWeight = FontWeight.Medium)
                 }
             } else if (currentStep == 2) {
                 // STEP 2: Language Selection before PIN setup
@@ -621,7 +666,7 @@ fun OnboardingScreen(viewModel: AppViewModel, navController: NavController) {
             } else {
                 // STEP 3: Security PIN Setup
                 Text(
-                    text = if (currentLanguage == AppLanguage.HINDI) "सुरक्षित रखने के लिए 4 अंकों का पिन बनाएं" else "Create a 4-Digit Security PIN to keep your records safe and private",
+                    text = S.createPinSubtitle,
                     fontSize = 14.sp,
                     color = Color.Gray,
                     textAlign = TextAlign.Center,
@@ -640,7 +685,7 @@ fun OnboardingScreen(viewModel: AppViewModel, navController: NavController) {
                             }
                         }
                     },
-                    label = { Text(if (currentLanguage == AppLanguage.HINDI) "4 अंकों का सुरक्षा पिन बनाएं" else "Create 4-Digit Security PIN") },
+                    label = { Text(S.createPinLabel) },
                     leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                     modifier = Modifier.fillMaxWidth().testTag("onboarding_pin_input"),
@@ -650,7 +695,7 @@ fun OnboardingScreen(viewModel: AppViewModel, navController: NavController) {
                 OutlinedTextField(
                     value = confirmPin,
                     onValueChange = { if (it.length <= 4 && it.all { c -> c.isDigit() }) confirmPin = it },
-                    label = { Text(if (currentLanguage == AppLanguage.HINDI) "सुरक्षा पिन की पुष्टि करें" else "Confirm Security PIN") },
+                    label = { Text(S.confirmPinLabel) },
                     leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                     modifier = Modifier.fillMaxWidth().focusRequester(confirmPinFocusRequester).testTag("onboarding_confirm_pin_input"),
@@ -676,16 +721,16 @@ fun OnboardingScreen(viewModel: AppViewModel, navController: NavController) {
                         ) {
                             Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Go Back")
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text(if (currentLanguage == AppLanguage.HINDI) "पीछे" else "Back", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                            Text(S.back, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                         }
                     }
 
                     Button(
                         onClick = {
                             if (securityPin.length != 4) {
-                                Toast.makeText(context, if (currentLanguage == AppLanguage.HINDI) "पिन ठीक 4 अंकों का होना चाहिए" else "Security PIN must be exactly 4 digits", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, S.pinMustBe4Digits, Toast.LENGTH_SHORT).show()
                             } else if (securityPin != confirmPin) {
-                                Toast.makeText(context, if (currentLanguage == AppLanguage.HINDI) "दोनों पिन मेल नहीं खाते" else "PINs do not match", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, S.pinsDoNotMatch, Toast.LENGTH_SHORT).show()
                             } else {
                                 // Save to preferences
                                 viewModel.setUserName(ownerName)
@@ -707,7 +752,7 @@ fun OnboardingScreen(viewModel: AppViewModel, navController: NavController) {
                                     viewModel.loginAsGuest()
                                 }
 
-                                Toast.makeText(context, if (currentLanguage == AppLanguage.HINDI) "प्रोफ़ाइल सफलतापूर्वक बनाई गई!" else "Profile Created Successfully", Toast.LENGTH_LONG).show()
+                                Toast.makeText(context, S.profileUpdatedSuccess, Toast.LENGTH_LONG).show()
 
                                 navController.navigate(Routes.MAIN_APP) {
                                     popUpTo(Routes.ONBOARDING) { inclusive = true }
@@ -720,7 +765,7 @@ fun OnboardingScreen(viewModel: AppViewModel, navController: NavController) {
                             .testTag("onboarding_create_profile_btn"),
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Text(if (currentLanguage == AppLanguage.HINDI) "शुरू करें" else "Create Profile", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Text(S.startUsingApp, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     }
                 }
             }

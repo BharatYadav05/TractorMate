@@ -539,9 +539,19 @@ fun FarmerItemCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(text = item.farmer.name, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Column(modifier = Modifier.weight(1f).padding(end = 6.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = item.farmer.name,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 17.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
                         Spacer(modifier = Modifier.width(6.dp))
                         IconButton(
                             onClick = onEdit,
@@ -558,7 +568,13 @@ fun FarmerItemCard(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(imageVector = Icons.Default.LocationOn, contentDescription = null, modifier = Modifier.size(12.dp), tint = Color.Gray)
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text(text = item.farmer.village, fontSize = 12.sp, color = Color.Gray)
+                        Text(
+                            text = item.farmer.village,
+                            fontSize = 12.sp,
+                            color = Color.Gray,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
 
@@ -593,21 +609,21 @@ fun FarmerItemCard(
                         MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
                         RoundedCornerShape(8.dp)
                     )
-                    .padding(12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween
+                    .padding(horizontal = 8.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Column {
-                    Text(S.totalWorkAmountLabel, fontSize = 10.sp, color = Color.Gray)
-                    Text("₹${formatCurrency(item.totalWorkAmount)}", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(S.totalWorkAmountLabel, fontSize = 10.sp, color = Color.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("₹${formatCurrency(item.totalWorkAmount)}", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                Column {
-                    Text(S.paidAmountLabel, fontSize = 10.sp, color = Color.Gray)
-                    Text("₹${formatCurrency(item.totalPaidAmount)}", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(S.paidAmountLabel, fontSize = 10.sp, color = Color.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("₹${formatCurrency(item.totalPaidAmount)}", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                Column {
-                    Text(S.pendingBalanceLabel, fontSize = 10.sp, color = Color.Gray)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(S.pendingBalanceLabel, fontSize = 10.sp, color = Color.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     val color = if (item.pendingAmount > 0) Color(0xFFC62828) else Color.DarkGray
-                    Text("₹${formatCurrency(item.pendingAmount)}", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = color)
+                    Text("₹${formatCurrency(item.pendingAmount)}", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
 

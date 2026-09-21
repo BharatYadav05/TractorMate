@@ -68,7 +68,7 @@ fun DashboardScreen(viewModel: AppViewModel, onQuickAction: (Int) -> Unit) {
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                         val greetingName = viewModel.getUserName().ifBlank {
                             when (val auth = authState) {
                                 is AuthState.Authenticated -> auth.name
@@ -78,6 +78,8 @@ fun DashboardScreen(viewModel: AppViewModel, onQuickAction: (Int) -> Unit) {
                         Text(
                             text = "${S.greetingHello}, $greetingName 👋",
                             fontSize = 14.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f)
                         )
                         Text(
@@ -280,63 +282,81 @@ fun DashboardScreen(viewModel: AppViewModel, onQuickAction: (Int) -> Unit) {
                             }
                             Spacer(modifier = Modifier.height(12.dp))
                             
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Column {
-                                    Text(S.totalFarmers, fontSize = 11.sp, color = Color.Gray)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(S.totalFarmers, fontSize = 11.sp, color = Color.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text(
                                         if (showOverviewStats) "${stats.totalFarmersCount}" else "••",
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 18.sp,
-                                        color = MaterialTheme.colorScheme.primary
+                                        fontSize = 17.sp,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
-                                Column {
-                                    Text(S.pendingPayment, fontSize = 11.sp, color = Color.Gray)
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(S.pendingPayment, fontSize = 11.sp, color = Color.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text(
                                         if (showOverviewStats) "₹${formatCurrency(stats.totalPendingAmount)}" else "₹ ••••",
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 18.sp,
-                                        color = Color(0xFFC62828)
+                                        fontSize = 17.sp,
+                                        color = Color(0xFFC62828),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
-                                Column {
-                                    Text(S.thisMonthWork, fontSize = 11.sp, color = Color.Gray)
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(S.thisMonthWork, fontSize = 11.sp, color = Color.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text(
                                         if (showOverviewStats) "₹${formatCurrency(stats.monthlyIncome)}" else "₹ ••••",
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 18.sp,
-                                        color = MaterialTheme.colorScheme.secondary
+                                        fontSize = 17.sp,
+                                        color = MaterialTheme.colorScheme.secondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
                             
                             HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
                             
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Column {
-                                    Text(S.totalRevenue, fontSize = 11.sp, color = Color.Gray)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(S.totalRevenue, fontSize = 11.sp, color = Color.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text(
                                         if (showOverviewStats) "₹${formatCurrency(stats.totalIncome)}" else "₹ ••••",
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 16.sp
+                                        fontSize = 16.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
-                                Column {
-                                    Text(S.totalExpenses, fontSize = 11.sp, color = Color.Gray)
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(S.totalExpenses, fontSize = 11.sp, color = Color.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text(
                                         if (showOverviewStats) "₹${formatCurrency(stats.totalExpenses)}" else "₹ ••••",
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 16.sp,
-                                        color = Color(0xFFC62828)
+                                        color = Color(0xFFC62828),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
-                                Column {
-                                    Text(S.netProfit, fontSize = 11.sp, color = Color.Gray)
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(S.netProfit, fontSize = 11.sp, color = Color.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text(
                                         if (showOverviewStats) "₹${formatCurrency(stats.profit)}" else "₹ ••••",
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 16.sp,
-                                        color = if (stats.profit >= 0) MaterialTheme.colorScheme.primary else Color.Red
+                                        color = if (stats.profit >= 0) MaterialTheme.colorScheme.primary else Color.Red,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
@@ -435,20 +455,20 @@ fun MetricCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(14.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column {
-                Text(title, fontSize = 11.sp, color = textColor.copy(alpha = 0.8f))
+            Column(modifier = Modifier.weight(1f).padding(end = 4.dp)) {
+                Text(title, fontSize = 11.sp, color = textColor.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(modifier = Modifier.height(4.dp))
-                Text(value, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = textColor)
+                Text(value, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = textColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = textColor.copy(alpha = 0.5f),
-                modifier = Modifier.size(28.dp)
+                modifier = Modifier.size(26.dp)
             )
         }
     }
@@ -463,7 +483,7 @@ fun QuickActionBtn(
 ) {
     Card(
         modifier = modifier
-            .height(56.dp)
+            .defaultMinSize(minHeight = 52.dp)
             .clickable(onClick = onClick)
             .testTag("quick_add_${label.replace(" ", "_").lowercase()}"),
         shape = RoundedCornerShape(14.dp),
@@ -569,13 +589,17 @@ fun ActivityRowItem(activity: RecentActivity) {
                     Text(
                         text = "$amtPrefix${formatCurrency(activity.amount)}",
                         fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
-                        color = amtColor
+                        fontSize = 13.sp,
+                        color = amtColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = formatDate(activity.date),
                         fontSize = 9.sp,
-                        color = Color.Gray
+                        color = Color.Gray,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             } else {

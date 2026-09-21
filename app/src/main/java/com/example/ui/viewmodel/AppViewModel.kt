@@ -11,6 +11,7 @@ import com.example.utils.LocalizationManager
 import com.example.utils.TranslationStrings
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import java.io.File
 import androidx.sqlite.db.SimpleSQLiteQuery
@@ -101,9 +102,24 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val _currentLanguage = MutableStateFlow(getSavedLanguage())
     val currentLanguage: StateFlow<AppLanguage> = _currentLanguage.asStateFlow()
 
+    private val _isChangingLanguage = MutableStateFlow(false)
+    val isChangingLanguage: StateFlow<Boolean> = _isChangingLanguage.asStateFlow()
+
     fun setLanguage(language: AppLanguage) {
-        LocaleHelper.setLanguage(getApplication(), language)
-        _currentLanguage.value = language
+        if (_currentLanguage.value == language) return
+        viewModelScope.launch {
+            _isChangingLanguage.value = true
+            // Allow circular loading indicator to appear smoothly
+            delay(400)
+            try {
+                LocaleHelper.setLanguage(getApplication(), language)
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+            _currentLanguage.value = language
+            delay(250)
+            _isChangingLanguage.value = false
+        }
     }
 
     fun getStrings(): TranslationStrings {

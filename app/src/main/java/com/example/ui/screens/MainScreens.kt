@@ -6,11 +6,14 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.outlined.List
@@ -27,6 +30,7 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -43,6 +47,7 @@ import com.example.utils.*
 fun AppNavigation(viewModel: AppViewModel) {
     val navController = rememberNavController()
     val currentLanguage by viewModel.currentLanguage.collectAsState()
+    val isChangingLanguage by viewModel.isChangingLanguage.collectAsState()
     val S = LocalizationManager.getStrings(currentLanguage)
 
     // Monitor screen off event dynamically to trigger lock ONLY if screen goes off
@@ -107,18 +112,75 @@ fun AppNavigation(viewModel: AppViewModel) {
         LocalAppStrings provides S,
         LocalAppLanguage provides currentLanguage
     ) {
-        NavHost(navController = navController, startDestination = Routes.SPLASH) {
-            composable(Routes.SPLASH) {
-                SplashScreen(navController, viewModel)
+        Box(modifier = Modifier.fillMaxSize()) {
+            NavHost(navController = navController, startDestination = Routes.SPLASH) {
+                composable(Routes.SPLASH) {
+                    SplashScreen(navController, viewModel)
+                }
+                composable(Routes.ONBOARDING) {
+                    OnboardingScreen(viewModel, navController)
+                }
+                composable(Routes.PIN_LOCK) {
+                    PinLockScreen(viewModel, navController)
+                }
+                composable(Routes.MAIN_APP) {
+                    MainScaffold(viewModel, navController)
+                }
             }
-            composable(Routes.ONBOARDING) {
-                OnboardingScreen(viewModel, navController)
-            }
-            composable(Routes.PIN_LOCK) {
-                PinLockScreen(viewModel, navController)
-            }
-            composable(Routes.MAIN_APP) {
-                MainScaffold(viewModel, navController)
+
+            AnimatedVisibility(
+                visible = isChangingLanguage,
+                enter = fadeIn(animationSpec = tween(150)),
+                exit = fadeOut(animationSpec = tween(200)),
+                modifier = Modifier.zIndex(100f)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.45f))
+                        .clickable(enabled = false) {},
+                    contentAlignment = Alignment.Center
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        tonalElevation = 6.dp,
+                        shadowElevation = 10.dp,
+                        modifier = Modifier
+                            .padding(32.dp)
+                            .widthIn(min = 210.dp, max = 280.dp)
+                            .testTag("language_loading_card")
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(vertical = 24.dp, horizontal = 20.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .testTag("language_progress_spinner"),
+                                color = MaterialTheme.colorScheme.primary,
+                                strokeWidth = 4.dp
+                            )
+                            Spacer(modifier = Modifier.height(16.dp))
+                            Text(
+                                text = S.changingLanguage,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                textAlign = TextAlign.Center
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = S.pleaseWait,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -163,7 +225,10 @@ fun SplashScreen(navController: NavController, viewModel: AppViewModel) {
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.padding(24.dp)
+            modifier = Modifier
+                .widthIn(max = 480.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(24.dp)
         ) {
             Icon(
                 imageVector = Icons.Default.Agriculture,
@@ -362,20 +427,29 @@ fun MainScaffold(viewModel: AppViewModel, rootNavController: NavController) {
                                 Text(
                                     text = item.title,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                    fontSize = 11.sp
+                                    fontSize = 11.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             },
+                            alwaysShowLabel = true,
                             modifier = Modifier.testTag("nav_${item.route}")
                         )
                     }
                 }
             }
         ) { innerPadding ->
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding)
+                    .padding(innerPadding),
+                contentAlignment = Alignment.TopCenter
             ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .widthIn(max = 760.dp)
+                ) {
                 AnimatedVisibility(
                     visible = !isNetworkOnline,
                     enter = expandVertically() + fadeIn(),
@@ -452,6 +526,7 @@ fun MainScaffold(viewModel: AppViewModel, rootNavController: NavController) {
                 }
             }
         }
+    }
 
         if (isCrudLoading) {
             Box(

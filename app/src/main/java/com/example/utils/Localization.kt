@@ -490,6 +490,53 @@ interface TranslationStrings {
     val totalPaid: String
     val expense: String
 
+    val welcomeBack: String
+    val resetPasswordTitle: String
+    val signInSubtitle: String
+    val signUpSubtitle: String
+    val forgotPasswordSubtitle: String
+    val tabSignIn: String
+    val tabRegister: String
+    val fullNameOwner: String
+    val passwordMinChars: String
+    val passwordsDoNotMatch: String
+    val enterValidEmail: String
+    val enterPassword: String
+    val enterYourName: String
+    val signedInSuccess: String
+    val failedToSignIn: String
+    val accountCreatedSuccess: String
+    val failedToCreateAccount: String
+    val passwordResetSent: String
+    val failedToSendResetEmail: String
+    val sendResetLink: String
+    val backToSignIn: String
+    val continueOfflineOrClose: String
+    val languageToggleLabel: String
+    val stepProfileDetails: String
+    val stepChooseLanguage: String
+    val stepSecurityPin: String
+    val onboardingProfileDesc: String
+    val yourNameOwnerLabel: String
+    val tractorNameInputLabel: String
+    val tractorNoOptionalLabel: String
+    val enterNameAndTractorPrompt: String
+    val nextStepLabel: String
+    val emailAuthPrompt: String
+    val restoreBackupPrompt: String
+    val changeLanguageAction: String
+    val emailAddress: String
+    val password: String
+    val confirmPassword: String
+    val hidePassword: String
+    val showPassword: String
+    val forgotPassword: String
+    val logOut: String
+    val profileUpdatedSuccess: String
+    val startUsingApp: String
+    val changingLanguage: String
+    val pleaseWait: String
+
     // Dynamic Helpers
     fun formatReminder(farmerName: String, ownerName: String, amount: String): String
     fun formatAccountConflict(email: String): String
@@ -990,6 +1037,53 @@ object EnglishStrings : TranslationStrings {
     override fun formatSavedFarmerCustomer(name: String): String = "Saved farmer: $name"
     override fun formatSavedExpense(title: String): String = "Saved expense: $title"
 
+    override val welcomeBack = "Welcome Back"
+    override val resetPasswordTitle = "Reset Password"
+    override val signInSubtitle = "Sign in to keep all your tractor records securely saved"
+    override val signUpSubtitle = "Create an account to keep your tractor records securely saved"
+    override val forgotPasswordSubtitle = "Enter your registered email to receive a password reset link"
+    override val tabSignIn = "Sign In"
+    override val tabRegister = "Register"
+    override val fullNameOwner = "Full Name / Tractor Owner"
+    override val passwordMinChars = "Password must be at least 6 characters."
+    override val passwordsDoNotMatch = "Passwords do not match."
+    override val enterValidEmail = "Please enter a valid email address."
+    override val enterPassword = "Please enter your password."
+    override val enterYourName = "Please enter your name."
+    override val signedInSuccess = "Signed in successfully!"
+    override val failedToSignIn = "Failed to sign in. Please verify credentials."
+    override val accountCreatedSuccess = "Account created successfully!"
+    override val failedToCreateAccount = "Failed to create account. Please try again."
+    override val passwordResetSent = "Password reset email sent. Please check your inbox."
+    override val failedToSendResetEmail = "Failed to send reset email."
+    override val sendResetLink = "Send Reset Link"
+    override val backToSignIn = "Back to Sign In"
+    override val continueOfflineOrClose = "Continue Offline / Close"
+    override val languageToggleLabel = "Language / भाषा"
+    override val stepProfileDetails = "Step 1/3: Profile Details"
+    override val stepChooseLanguage = "Step 2/3: Choose Language"
+    override val stepSecurityPin = "Step 3/3: Security PIN"
+    override val onboardingProfileDesc = "Let's set up your profile to start recording works offline safely."
+    override val yourNameOwnerLabel = "Your Name (Owner)"
+    override val tractorNameInputLabel = "Tractor Name"
+    override val tractorNoOptionalLabel = "Tractor No. (Optional)"
+    override val enterNameAndTractorPrompt = "Please enter your name and tractor name"
+    override val nextStepLabel = "Next"
+    override val emailAuthPrompt = "Or sign in / register with Email"
+    override val restoreBackupPrompt = "Already have a backup? Restore"
+    override val changeLanguageAction = "Change"
+    override val emailAddress = "Email Address"
+    override val password = "Password"
+    override val confirmPassword = "Confirm Password"
+    override val hidePassword = "Hide password"
+    override val showPassword = "Show password"
+    override val forgotPassword = "Forgot Password?"
+    override val logOut = "Sign Out"
+    override val profileUpdatedSuccess = "Profile Created Successfully!"
+    override val startUsingApp = "Create Profile"
+    override val changingLanguage = "Switching language..."
+    override val pleaseWait = "Please wait a moment"
+
 }
 
 object HindiStrings : TranslationStrings {
@@ -1474,6 +1568,53 @@ object HindiStrings : TranslationStrings {
     override fun formatPaidMode(mode: String): String = "भुगतान: $mode"
     override fun formatSavedFarmerCustomer(name: String): String = "किसान सुरक्षित: $name"
     override fun formatSavedExpense(title: String): String = "ख़र्चा सुरक्षित: $title"
+
+    override val welcomeBack = "वापसी पर स्वागत है"
+    override val resetPasswordTitle = "पासवर्ड रीसेट करें"
+    override val signInSubtitle = "अपने ट्रैक्टर के सभी रिकॉर्ड सुरक्षित रखने के लिए लॉगिन करें"
+    override val signUpSubtitle = "अपने ट्रैक्टर के सभी रिकॉर्ड सुरक्षित रखने के लिए नया खाता बनाएं"
+    override val forgotPasswordSubtitle = "पासवर्ड रीसेट लिंक पाने के लिए अपना पंजीकृत ईमेल दर्ज करें"
+    override val tabSignIn = "लॉगिन"
+    override val tabRegister = "रजिस्टर"
+    override val fullNameOwner = "पूरा नाम / ट्रैक्टर मालिक"
+    override val passwordMinChars = "पासवर्ड कम से कम 6 अक्षरों का होना चाहिए।"
+    override val passwordsDoNotMatch = "दोनों पासवर्ड मेल नहीं खा रहे हैं।"
+    override val enterValidEmail = "कृपया मान्य ईमेल पता दर्ज करें।"
+    override val enterPassword = "कृपया अपना पासवर्ड दर्ज करें।"
+    override val enterYourName = "कृपया अपना नाम दर्ज करें।"
+    override val signedInSuccess = "सफलतापूर्वक लॉगिन हुआ!"
+    override val failedToSignIn = "लॉगिन विफल रहा। कृपया अपना ईमेल और पासवर्ड जांचें।"
+    override val accountCreatedSuccess = "खाता सफलतापूर्वक बन गया!"
+    override val failedToCreateAccount = "खाता नहीं बन सका। कृपया पुनः प्रयास करें।"
+    override val passwordResetSent = "पासवर्ड रीसेट लिंक आपके ईमेल पर भेज दिया गया है। कृपया इनबॉक्स जांचें।"
+    override val failedToSendResetEmail = "रीसेट ईमेल भेजने में विफल रहा।"
+    override val sendResetLink = "रीसेट लिंक भेजें"
+    override val backToSignIn = "लॉगिन पर वापस जाएं"
+    override val continueOfflineOrClose = "बिना लॉगिन जारी रखें / बंद करें"
+    override val languageToggleLabel = "भाषा / Language"
+    override val stepProfileDetails = "चरण 1/3: प्रोफ़ाइल विवरण"
+    override val stepChooseLanguage = "चरण 2/3: भाषा चुनें"
+    override val stepSecurityPin = "चरण 3/3: सुरक्षा पिन"
+    override val onboardingProfileDesc = "ऑफ़लाइन हिसाब-किताब शुरू करने के लिए अपना विवरण दर्ज करें।"
+    override val yourNameOwnerLabel = "आपका नाम (मालिक)"
+    override val tractorNameInputLabel = "ट्रैक्टर का नाम"
+    override val tractorNoOptionalLabel = "ट्रैक्टर नंबर (वैकल्पिक)"
+    override val enterNameAndTractorPrompt = "कृपया अपना नाम और ट्रैक्टर का नाम दर्ज करें"
+    override val nextStepLabel = "आगे बढ़ें"
+    override val emailAuthPrompt = "या ईमेल द्वारा लॉगिन / रजिस्टर करें"
+    override val restoreBackupPrompt = "पुराना बैकअप रीस्टोर करें"
+    override val changeLanguageAction = "बदलें"
+    override val emailAddress = "ईमेल पता"
+    override val password = "पासवर्ड"
+    override val confirmPassword = "पासवर्ड की पुष्टि करें"
+    override val hidePassword = "पासवर्ड छिपाएं"
+    override val showPassword = "पासवर्ड दिखाएं"
+    override val forgotPassword = "पासवर्ड भूल गए?"
+    override val logOut = "लॉग आउट"
+    override val profileUpdatedSuccess = "प्रोफ़ाइल सफलतापूर्वक बनाई गई!"
+    override val startUsingApp = "शुरू करें"
+    override val changingLanguage = "भाषा बदली जा रही है..."
+    override val pleaseWait = "कृपया प्रतीक्षा करें"
 
 }
 
