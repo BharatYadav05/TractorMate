@@ -205,215 +205,317 @@ fun DashboardScreen(viewModel: AppViewModel, onQuickAction: (Int) -> Unit) {
                 }
             }
         } else {
-            // Standard Dashboard View
-            LazyColumn(
+            // Standard Responsive Dashboard View
+            BoxWithConstraints(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                contentPadding = PaddingValues(top = 16.dp, bottom = 24.dp)
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentAlignment = Alignment.TopCenter
             ) {
-                // Key Metrics
-                item {
-                    Text(S.todaySummary, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = MaterialTheme.colorScheme.onBackground)
-                }
+                val isCompactWidth = maxWidth < 360.dp
+                val horizontalPad = if (isCompactWidth) 14.dp else 20.dp
+                val useTwoByTwoQuickActions = maxWidth < 360.dp
 
-                item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        MetricCard(
-                            title = S.todayWork,
-                            value = "₹${formatCurrency(stats.todayWork)}",
-                            icon = Icons.Default.TrendingUp,
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            textColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.weight(1f),
-                            onClick = { onQuickAction(1) }
-                        )
-                        MetricCard(
-                            title = S.todayCash,
-                            value = "₹${formatCurrency(stats.todayCollection)}",
-                            icon = Icons.Default.Payments,
-                            color = MaterialTheme.colorScheme.secondaryContainer,
-                            textColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.weight(1f),
-                            onClick = { onQuickAction(2) }
-                        )
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .widthIn(max = 680.dp)
+                        .padding(horizontal = horizontalPad),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    contentPadding = PaddingValues(top = 16.dp, bottom = 92.dp)
+                ) {
+                    // Key Metrics
+                    item {
+                        Text(S.todaySummary, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = MaterialTheme.colorScheme.onBackground)
                     }
-                }
 
-                // Balance Sheet Overview
-                item {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(20.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                    ) {
-                        Column(modifier = Modifier.padding(18.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(S.overview, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                IconButton(
-                                    onClick = {
-                                        if (showOverviewStats) {
-                                            showOverviewStats = false
-                                        } else {
-                                            if (viewModel.getSecurityPin().isNotEmpty()) {
-                                                showPinCheckForOverview = true
-                                            } else {
-                                                showOverviewStats = true
-                                            }
-                                        }
-                                    },
-                                    modifier = Modifier.size(24.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = if (showOverviewStats) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                                        contentDescription = "Toggle Overview Stats",
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(12.dp))
-                            
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(S.totalFarmers, fontSize = 11.sp, color = Color.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(
-                                        if (showOverviewStats) "${stats.totalFarmersCount}" else "••",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 17.sp,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(S.pendingPayment, fontSize = 11.sp, color = Color.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(
-                                        if (showOverviewStats) "₹${formatCurrency(stats.totalPendingAmount)}" else "₹ ••••",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 17.sp,
-                                        color = Color(0xFFC62828),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(S.thisMonthWork, fontSize = 11.sp, color = Color.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(
-                                        if (showOverviewStats) "₹${formatCurrency(stats.monthlyIncome)}" else "₹ ••••",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 17.sp,
-                                        color = MaterialTheme.colorScheme.secondary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                            
-                            HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
-                            
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(S.totalRevenue, fontSize = 11.sp, color = Color.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(
-                                        if (showOverviewStats) "₹${formatCurrency(stats.totalIncome)}" else "₹ ••••",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 16.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(S.totalExpenses, fontSize = 11.sp, color = Color.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(
-                                        if (showOverviewStats) "₹${formatCurrency(stats.totalExpenses)}" else "₹ ••••",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 16.sp,
-                                        color = Color(0xFFC62828),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(S.netProfit, fontSize = 11.sp, color = Color.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(
-                                        if (showOverviewStats) "₹${formatCurrency(stats.profit)}" else "₹ ••••",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 16.sp,
-                                        color = if (stats.profit >= 0) MaterialTheme.colorScheme.primary else Color.Red,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
+                    item {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Min),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            MetricCard(
+                                title = S.todayWork,
+                                value = "₹${formatCurrency(stats.todayWork)}",
+                                icon = Icons.Default.TrendingUp,
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                textColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                isCompact = isCompactWidth,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight(),
+                                onClick = { onQuickAction(1) }
+                            )
+                            MetricCard(
+                                title = S.todayCash,
+                                value = "₹${formatCurrency(stats.todayCollection)}",
+                                icon = Icons.Default.Payments,
+                                color = MaterialTheme.colorScheme.secondaryContainer,
+                                textColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                isCompact = isCompactWidth,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight(),
+                                onClick = { onQuickAction(2) }
+                            )
                         }
                     }
-                }
 
-                // Quick Actions Module
-                item {
-                    Text(S.quickActions, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = MaterialTheme.colorScheme.onBackground)
-                }
-
-                item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        QuickActionBtn(label = S.actionNewWork, icon = Icons.Default.PostAdd, onClick = { onQuickAction(1) }, modifier = Modifier.weight(1f))
-                        QuickActionBtn(label = S.actionPaymentRecv, icon = Icons.Default.AddCard, onClick = { onQuickAction(2) }, modifier = Modifier.weight(1f))
-                        QuickActionBtn(label = S.actionAddFarmer, icon = Icons.Default.PersonAdd, onClick = { onQuickAction(0) }, modifier = Modifier.weight(1f))
-                        QuickActionBtn(label = S.actionAddExpense, icon = Icons.Default.MoneyOff, onClick = { onQuickAction(3) }, modifier = Modifier.weight(1f))
-                    }
-                }
-
-                // Recent Activities
-                item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(S.recentActivity, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    }
-                }
-
-                if (recentActivities.isEmpty()) {
+                    // Balance Sheet Overview
                     item {
                         Card(
                             modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                            shape = RoundedCornerShape(20.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
                         ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(24.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Icon(imageVector = Icons.Default.ReceiptLong, contentDescription = "Empty", modifier = Modifier.size(42.dp), tint = Color.LightGray)
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text(S.noRecordsEnteredYet, color = Color.Gray, fontSize = 13.sp)
-                                Text(S.useBottomButtonsToAdd, color = Color.Gray, fontSize = 11.sp)
+                            Column(modifier = Modifier.padding(if (isCompactWidth) 14.dp else 18.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(S.overview, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    IconButton(
+                                        onClick = {
+                                            if (showOverviewStats) {
+                                                showOverviewStats = false
+                                            } else {
+                                                if (viewModel.getSecurityPin().isNotEmpty()) {
+                                                    showPinCheckForOverview = true
+                                                } else {
+                                                    showOverviewStats = true
+                                                }
+                                            }
+                                        },
+                                        modifier = Modifier.size(32.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = if (showOverviewStats) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                                            contentDescription = "Toggle Overview Stats",
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(10.dp))
+
+                                val statFontSize = if (isCompactWidth) 14.sp else 16.sp
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(S.totalFarmers, fontSize = 11.sp, color = Color.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(
+                                            if (showOverviewStats) "${stats.totalFarmersCount}" else "••",
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = statFontSize,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(S.pendingPayment, fontSize = 11.sp, color = Color.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(
+                                            if (showOverviewStats) "₹${formatCurrency(stats.totalPendingAmount)}" else "₹ ••••",
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = statFontSize,
+                                            color = Color(0xFFC62828),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(S.thisMonthWork, fontSize = 11.sp, color = Color.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(
+                                            if (showOverviewStats) "₹${formatCurrency(stats.monthlyIncome)}" else "₹ ••••",
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = statFontSize,
+                                            color = MaterialTheme.colorScheme.secondary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+
+                                HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(S.totalRevenue, fontSize = 11.sp, color = Color.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(
+                                            if (showOverviewStats) "₹${formatCurrency(stats.totalIncome)}" else "₹ ••••",
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = statFontSize,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(S.totalExpenses, fontSize = 11.sp, color = Color.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(
+                                            if (showOverviewStats) "₹${formatCurrency(stats.totalExpenses)}" else "₹ ••••",
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = statFontSize,
+                                            color = Color(0xFFC62828),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(S.netProfit, fontSize = 11.sp, color = Color.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(
+                                            if (showOverviewStats) "₹${formatCurrency(stats.profit)}" else "₹ ••••",
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = statFontSize,
+                                            color = if (stats.profit >= 0) MaterialTheme.colorScheme.primary else Color.Red,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
-                } else {
-                    items(recentActivities) { activity ->
-                        ActivityRowItem(activity)
+
+                    // Quick Actions Module
+                    item {
+                        Text(S.quickActions, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = MaterialTheme.colorScheme.onBackground)
+                    }
+
+                    item {
+                        val primaryAccent = MaterialTheme.colorScheme.primary
+                        val paymentAccent = Color(0xFF2E7D32)
+                        val farmerAccent = MaterialTheme.colorScheme.secondary
+                        val expenseAccent = Color(0xFFC62828)
+
+                        if (useTwoByTwoQuickActions) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(IntrinsicSize.Min),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    QuickActionBtn(
+                                        label = S.actionNewWork,
+                                        icon = Icons.Default.PostAdd,
+                                        accentColor = primaryAccent,
+                                        onClick = { onQuickAction(1) },
+                                        modifier = Modifier.weight(1f).fillMaxHeight()
+                                    )
+                                    QuickActionBtn(
+                                        label = S.actionPaymentRecv,
+                                        icon = Icons.Default.AccountBalanceWallet,
+                                        accentColor = paymentAccent,
+                                        onClick = { onQuickAction(2) },
+                                        modifier = Modifier.weight(1f).fillMaxHeight()
+                                    )
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(IntrinsicSize.Min),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    QuickActionBtn(
+                                        label = S.actionAddFarmer,
+                                        icon = Icons.Default.PersonAdd,
+                                        accentColor = farmerAccent,
+                                        onClick = { onQuickAction(0) },
+                                        modifier = Modifier.weight(1f).fillMaxHeight()
+                                    )
+                                    QuickActionBtn(
+                                        label = S.actionAddExpense,
+                                        icon = Icons.Default.LocalGasStation,
+                                        accentColor = expenseAccent,
+                                        onClick = { onQuickAction(3) },
+                                        modifier = Modifier.weight(1f).fillMaxHeight()
+                                    )
+                                }
+                            }
+                        } else {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(IntrinsicSize.Min),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                QuickActionBtn(
+                                    label = S.actionNewWork,
+                                    icon = Icons.Default.PostAdd,
+                                    accentColor = primaryAccent,
+                                    onClick = { onQuickAction(1) },
+                                    modifier = Modifier.weight(1f).fillMaxHeight()
+                                )
+                                QuickActionBtn(
+                                    label = S.actionPaymentRecv,
+                                    icon = Icons.Default.AccountBalanceWallet,
+                                    accentColor = paymentAccent,
+                                    onClick = { onQuickAction(2) },
+                                    modifier = Modifier.weight(1f).fillMaxHeight()
+                                )
+                                QuickActionBtn(
+                                    label = S.actionAddFarmer,
+                                    icon = Icons.Default.PersonAdd,
+                                    accentColor = farmerAccent,
+                                    onClick = { onQuickAction(0) },
+                                    modifier = Modifier.weight(1f).fillMaxHeight()
+                                )
+                                QuickActionBtn(
+                                    label = S.actionAddExpense,
+                                    icon = Icons.Default.LocalGasStation,
+                                    accentColor = expenseAccent,
+                                    onClick = { onQuickAction(3) },
+                                    modifier = Modifier.weight(1f).fillMaxHeight()
+                                )
+                            }
+                        }
+                    }
+
+                    // Recent Activities
+                    item {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(S.recentActivity, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        }
+                    }
+
+                    if (recentActivities.isEmpty()) {
+                        item {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(24.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Icon(imageVector = Icons.Default.ReceiptLong, contentDescription = "Empty", modifier = Modifier.size(42.dp), tint = Color.LightGray)
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Text(S.noRecordsEnteredYet, color = Color.Gray, fontSize = 13.sp)
+                                    Text(S.useBottomButtonsToAdd, color = Color.Gray, fontSize = 11.sp)
+                                }
+                            }
+                        }
+                    } else {
+                        items(recentActivities) { activity ->
+                            ActivityRowItem(activity)
+                        }
                     }
                 }
             }
@@ -440,6 +542,7 @@ fun MetricCard(
     color: Color,
     textColor: Color,
     modifier: Modifier = Modifier,
+    isCompact: Boolean = false,
     onClick: (() -> Unit)? = null
 ) {
     val cardModifier = if (onClick != null) {
@@ -455,20 +558,33 @@ fun MetricCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
+                .padding(if (isCompact) 12.dp else 14.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f).padding(end = 4.dp)) {
-                Text(title, fontSize = 11.sp, color = textColor.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    title,
+                    fontSize = 11.sp,
+                    color = textColor.copy(alpha = 0.8f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
                 Spacer(modifier = Modifier.height(4.dp))
-                Text(value, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = textColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    value,
+                    fontSize = if (isCompact) 15.sp else 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = textColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = textColor.copy(alpha = 0.5f),
-                modifier = Modifier.size(26.dp)
+                tint = textColor.copy(alpha = 0.55f),
+                modifier = Modifier.size(if (isCompact) 22.dp else 26.dp)
             )
         }
     }
@@ -479,28 +595,55 @@ fun QuickActionBtn(
     label: String,
     icon: ImageVector,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    accentColor: Color = MaterialTheme.colorScheme.primary
 ) {
     Card(
+        onClick = onClick,
         modifier = modifier
-            .defaultMinSize(minHeight = 52.dp)
-            .clickable(onClick = onClick)
+            .defaultMinSize(minHeight = 84.dp)
             .testTag("quick_add_${label.replace(" ", "_").lowercase()}"),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = androidx.compose.foundation.BorderStroke(
+            width = 1.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+        ),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(
             modifier = Modifier
-                .fillMaxSize(),
+                .fillMaxWidth()
+                .padding(horizontal = 6.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(24.dp)
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .background(
+                        color = accentColor.copy(alpha = 0.13f),
+                        shape = RoundedCornerShape(12.dp)
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = label,
+                    tint = accentColor,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+            Spacer(modifier = Modifier.height(7.dp))
+            Text(
+                text = label,
+                fontSize = 11.sp,
+                lineHeight = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center
             )
         }
     }

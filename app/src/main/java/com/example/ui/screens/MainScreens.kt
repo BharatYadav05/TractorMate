@@ -40,6 +40,9 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.navigation.NavController
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.*
+import android.Manifest
+import android.content.pm.PackageManager
+import com.example.ui.components.VoiceEntryBottomSheet
 import com.example.ui.viewmodel.AppViewModel
 import com.example.utils.*
 
@@ -357,31 +360,43 @@ fun MainScaffold(viewModel: AppViewModel, rootNavController: NavController) {
     val isCrudLoading by viewModel.isCrudLoading.collectAsState()
     val crudLoadingMessage by viewModel.crudLoadingMessage.collectAsState()
 
+    val audioPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        viewModel.openVoiceEntry(hasAudioPermission = isGranted)
+    }
+
+    val onVoiceMicClick: () -> Unit = {
+        if (!isNetworkOnline) {
+            viewModel.openVoiceEntry(hasAudioPermission = false)
+        } else {
+            val hasMicPermission = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.RECORD_AUDIO
+            ) == PackageManager.PERMISSION_GRANTED
+            if (hasMicPermission) {
+                viewModel.openVoiceEntry(hasAudioPermission = true)
+            } else {
+                audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            }
+        }
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
             floatingActionButton = {
-                val navBackStackEntry by navController.currentBackStackEntryAsState()
-                val currentRoute = navBackStackEntry?.destination?.route
-                if (currentRoute == Routes.HOME || currentRoute == Routes.FARMERS) {
-                    FloatingActionButton(
-                        onClick = {
-                            currentAddTab = 1
-                            navController.navigate(Routes.ADD) {
-                                popUpTo(Routes.HOME) { saveState = true }
-                                launchSingleTop = true
-                            }
-                        },
-                        shape = CircleShape,
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.testTag("fab_record_work")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = S.actionRecordWork,
-                            modifier = Modifier.size(28.dp)
-                        )
-                    }
+                FloatingActionButton(
+                    onClick = onVoiceMicClick,
+                    shape = CircleShape,
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.testTag("fab_voice_ai")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Mic,
+                        contentDescription = S.voiceMicContentDesc,
+                        modifier = Modifier.size(28.dp)
+                    )
                 }
             },
             bottomBar = {
@@ -564,6 +579,22 @@ fun MainScaffold(viewModel: AppViewModel, rootNavController: NavController) {
                 }
             }
         }
+
+        VoiceEntryBottomSheet(
+            viewModel = viewModel,
+            onRequestMicPermission = {
+                audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            },
+            onOpenManualAdd = {
+                currentAddTab = 1
+                navController.navigate(Routes.ADD) {
+                    popUpTo(navController.graph.findStartDestination().id) {
+                        saveState = true
+                    }
+                    launchSingleTop = true
+                }
+            }
+        )
     }
 }
 

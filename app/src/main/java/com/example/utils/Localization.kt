@@ -537,6 +537,103 @@ interface TranslationStrings {
     val changingLanguage: String
     val pleaseWait: String
 
+    // AI Voice Entry
+    val voiceEntryTitle: String
+    val voiceListening: String
+    val voiceTapToSpeak: String
+    val voiceTapToStop: String
+    val voiceAnalyzing: String
+    val voiceOfflineTitle: String
+    val voiceOfflineDesc: String
+    val voiceOpenManualAdd: String
+    val voicePermissionTitle: String
+    val voicePermissionDesc: String
+    val voiceGrantPermission: String
+    val voiceTypeInstead: String
+    val voiceTypeCommandHint: String
+    val voiceParseCommand: String
+    val voiceTryExamples: String
+    val voiceExampleFarmer: String
+    val voiceExampleWork: String
+    val voiceSpeakAgain: String
+    val voiceHeardLabel: String
+    val voicePreviewFarmerTitle: String
+    val voicePreviewWorkTitle: String
+    val voiceExistingFarmerMatched: String
+    val voiceNewFarmerWillBeCreated: String
+    val voiceNewFarmerBadgeDesc: String
+    val voiceSaveFarmerBtn: String
+    val voiceSaveWorkBtn: String
+    val voiceCreateFarmerAndSaveWorkBtn: String
+    val voiceSavedFarmerSuccess: String
+    val voiceSavedWorkSuccess: String
+    val voiceCreatedFarmerAndSavedWorkSuccess: String
+    val voiceErrorNoSpeech: String
+    val voiceErrorMicUnavailable: String
+    val voiceErrorTimeout: String
+    val voiceErrorGeneric: String
+    val voiceEditAndRetry: String
+    val voiceMicContentDesc: String
+    val voiceSpeechLangAuto: String
+    val voiceAreaBighaLabel: String
+    val voiceRatePerUnitLabel: String
+    val voiceCalculatedTotalLabel: String
+    val voiceValidationNameRequired: String
+    val voiceValidationWorkInvalid: String
+    val voiceExampleSummary: String
+    val voiceAssistantReplyBadge: String
+    val voiceDoneBtn: String
+    val voiceSuggestedFollowUps: String
+    val voiceMandatoryCheckTitle: String
+    val voiceWorkDateLabel: String
+    val voiceTodayLabel: String
+    val voicePreviewUpdateFarmerTitle: String
+    val voiceUpdateFarmerBtn: String
+    val voiceUpdatedFarmerSuccess: String
+    val voicePreviewPaymentTitle: String
+    val voiceSavePaymentBtn: String
+    val voiceCreateFarmerAndSavePaymentBtn: String
+    val voiceSavedPaymentSuccess: String
+    val voicePreviewExpenseTitle: String
+    val voiceSaveExpenseBtn: String
+    val voiceSavedExpenseSuccess: String
+    val voiceRecordDateLabel: String
+    val voiceExampleHinglish: String
+
+    // Dynamic Tools & Rates
+    val toolsSectionTitle: String
+    val toolsSectionSubtitle: String
+    val addToolBtn: String
+    val editToolTitle: String
+    val addNewToolTitle: String
+    val toolNameLabel: String
+    val toolNamePlaceholder: String
+    val toolDefaultRateLabel: String
+    val toolBillingTypeLabel: String
+    val toolBillingAreaShort: String
+    val toolBillingFixedShort: String
+    val noToolsAddedTitle: String
+    val noToolsAddedDesc: String
+    val noToolsForRatesDesc: String
+    val noToolsForWorkWarning: String
+    val toolLimitReachedMsg: String
+    val toolAlreadyExistsMsg: String
+    val toolNameRequiredMsg: String
+    val toolSavedSuccess: String
+    val toolUpdatedSuccess: String
+    val toolDeletedSuccess: String
+    val deleteToolConfirmTitle: String
+    val searchToolsPlaceholder: String
+    val ratesSectionTitle: String
+    val voicePreviewAddToolTitle: String
+    val voicePreviewUpdateToolTitle: String
+    val voicePreviewDeleteToolTitle: String
+    val voiceSaveToolBtn: String
+    val voiceUpdateToolBtn: String
+    val voiceDeleteToolBtn: String
+    val voiceSmartSuggestionsTitle: String
+    val selectToolPlaceholder: String
+
     // Dynamic Helpers
     fun formatReminder(farmerName: String, ownerName: String, amount: String): String
     fun formatAccountConflict(email: String): String
@@ -776,7 +873,7 @@ object EnglishStrings : TranslationStrings {
     override val addTractorBtn = "Add Tractor"
     override val editTractorTitle = "Edit Tractor Details"
     override val deleteTractorTitle = "Delete Tractor?"
-    override val defaultRatesTitle = "Default Work Rates per Bigha"
+    override val defaultRatesTitle = "Default Rate"
     override val defaultRatesSubtitle = "Auto-fill standard rates during work entry"
     override val defaultCultivatorRate = "Default Cultivator Rate (₹/Bigha)"
     override val defaultRotavatorRate = "Default Rotavator Rate (₹/Bigha)"
@@ -1084,6 +1181,103 @@ object EnglishStrings : TranslationStrings {
     override val changingLanguage = "Switching language..."
     override val pleaseWait = "Please wait a moment"
 
+    // AI Voice Entry
+    override val voiceEntryTitle = "AI Voice Entry"
+    override val voiceListening = "Listening..."
+    override val voiceTapToSpeak = "Tap Mic to Speak"
+    override val voiceTapToStop = "Done Speaking"
+    override val voiceAnalyzing = "AI is understanding your voice..."
+    override val voiceOfflineTitle = "No Internet Connection"
+    override val voiceOfflineDesc = "AI Voice Entry needs internet to understand speech. You can still add Farmers or Work manually offline."
+    override val voiceOpenManualAdd = "Open Manual Entry"
+    override val voicePermissionTitle = "Microphone Access Needed"
+    override val voicePermissionDesc = "Allow microphone access to speak and add Farmers or Work records hands-free."
+    override val voiceGrantPermission = "Allow Microphone"
+    override val voiceTypeInstead = "Or type command"
+    override val voiceTypeCommandHint = "e.g., Add Ram as farmer village India mobile 1234567890"
+    override val voiceParseCommand = "Understand with AI"
+    override val voiceTryExamples = "Try saying:"
+    override val voiceExampleFarmer = "\"Add Ram as farmer, village India, mobile 1234567890\""
+    override val voiceExampleWork = "\"Add 3 bigha rotavator work for Ram at 800\""
+    override val voiceSpeakAgain = "Speak Again"
+    override val voiceHeardLabel = "What you said"
+    override val voicePreviewFarmerTitle = "Confirm New Farmer"
+    override val voicePreviewWorkTitle = "Confirm Work Record"
+    override val voiceExistingFarmerMatched = "Existing farmer matched"
+    override val voiceNewFarmerWillBeCreated = "New farmer will be created"
+    override val voiceNewFarmerBadgeDesc = "This farmer is not in your list yet. Confirming will add the farmer first and save the work record."
+    override val voiceSaveFarmerBtn = "Save Farmer"
+    override val voiceSaveWorkBtn = "Save Work Record"
+    override val voiceCreateFarmerAndSaveWorkBtn = "Create Farmer & Save Work"
+    override val voiceSavedFarmerSuccess = "Farmer added successfully via Voice!"
+    override val voiceSavedWorkSuccess = "Work record saved successfully via Voice!"
+    override val voiceCreatedFarmerAndSavedWorkSuccess = "New farmer created and work record saved!"
+    override val voiceErrorNoSpeech = "Didn't catch anything. Please tap the mic and speak clearly."
+    override val voiceErrorMicUnavailable = "Speech recognition is not available on this device. You can type your command below."
+    override val voiceErrorTimeout = "AI took too long to respond. Please check internet and try again."
+    override val voiceErrorGeneric = "Could not process voice command. Please try again."
+    override val voiceEditAndRetry = "Edit Text & Retry"
+    override val voiceMicContentDesc = "AI Voice Entry Microphone"
+    override val voiceSpeechLangAuto = "Auto"
+    override val voiceAreaBighaLabel = "Area / Quantity"
+    override val voiceRatePerUnitLabel = "Rate (₹)"
+    override val voiceCalculatedTotalLabel = "Total Amount"
+    override val voiceValidationNameRequired = "Please enter farmer name"
+    override val voiceValidationWorkInvalid = "Please enter valid Date, Customer, and Amount (Area & Rate)"
+    override val voiceExampleSummary = "\"What is my total earning this month?\""
+    override val voiceAssistantReplyBadge = "AI Summary & Reply"
+    override val voiceDoneBtn = "Done"
+    override val voiceSuggestedFollowUps = "Try asking next:"
+    override val voiceMandatoryCheckTitle = "Complete required details before saving"
+    override val voiceWorkDateLabel = "Work Date"
+    override val voiceTodayLabel = "Today"
+    override val voicePreviewUpdateFarmerTitle = "Confirm Farmer Update"
+    override val voiceUpdateFarmerBtn = "Update Farmer"
+    override val voiceUpdatedFarmerSuccess = "Farmer details updated via AI!"
+    override val voicePreviewPaymentTitle = "Confirm Payment Received"
+    override val voiceSavePaymentBtn = "Save Payment"
+    override val voiceCreateFarmerAndSavePaymentBtn = "Create Farmer & Save Payment"
+    override val voiceSavedPaymentSuccess = "Payment recorded successfully via AI!"
+    override val voicePreviewExpenseTitle = "Confirm Expense Record"
+    override val voiceSaveExpenseBtn = "Save Expense"
+    override val voiceSavedExpenseSuccess = "Expense saved successfully via AI!"
+    override val voiceRecordDateLabel = "Date"
+    override val voiceExampleHinglish = "\"Is mahine ka total earning aur profit batao\""
+
+    // Dynamic Tools & Rates
+    override val toolsSectionTitle = "Tools"
+    override val toolsSectionSubtitle = "Add custom tractor tools & implements"
+    override val addToolBtn = "Add Tool"
+    override val editToolTitle = "Edit Tool"
+    override val addNewToolTitle = "Add New Tool"
+    override val toolNameLabel = "Tool Name"
+    override val toolNamePlaceholder = "e.g. Cultivator, Rotavator, Laser Leveler"
+    override val toolDefaultRateLabel = "Default Rate (₹, Optional)"
+    override val toolBillingTypeLabel = "Billing Mode"
+    override val toolBillingAreaShort = "Area Wise (Bigha)"
+    override val toolBillingFixedShort = "Fixed Amount"
+    override val noToolsAddedTitle = "No tools added yet"
+    override val noToolsAddedDesc = "Add your tractor tools here. Only tools you add will appear in Work Entry and Rates."
+    override val noToolsForRatesDesc = "No tools added yet. Add your tools in the 'Tools' section above to set their default rates."
+    override val noToolsForWorkWarning = "No tools added yet. Add a tool first in Settings → Tools or tap below to add one now."
+    override val toolLimitReachedMsg = "Maximum limit of 100 tools reached."
+    override val toolAlreadyExistsMsg = "A tool with this name already exists."
+    override val toolNameRequiredMsg = "Please enter a tool name."
+    override val toolSavedSuccess = "Tool added successfully!"
+    override val toolUpdatedSuccess = "Tool updated successfully!"
+    override val toolDeletedSuccess = "Tool removed successfully!"
+    override val deleteToolConfirmTitle = "Remove Tool?"
+    override val searchToolsPlaceholder = "Search tools..."
+    override val ratesSectionTitle = "Rates"
+    override val voicePreviewAddToolTitle = "Confirm New Tool"
+    override val voicePreviewUpdateToolTitle = "Confirm Tool Update"
+    override val voicePreviewDeleteToolTitle = "Confirm Remove Tool"
+    override val voiceSaveToolBtn = "Save Tool"
+    override val voiceUpdateToolBtn = "Update Tool"
+    override val voiceDeleteToolBtn = "Remove Tool"
+    override val voiceSmartSuggestionsTitle = "Suggested for you:"
+    override val selectToolPlaceholder = "Select Tool"
+
 }
 
 object HindiStrings : TranslationStrings {
@@ -1308,7 +1502,7 @@ object HindiStrings : TranslationStrings {
     override val addTractorBtn = "नया ट्रैक्टर जोड़ें"
     override val editTractorTitle = "ट्रैक्टर विवरण बदलें"
     override val deleteTractorTitle = "ट्रैक्टर हटाएं?"
-    override val defaultRatesTitle = "डिफ़ॉल्ट दरें प्रति बीघा"
+    override val defaultRatesTitle = "डिफ़ॉल्ट रेट"
     override val defaultRatesSubtitle = "काम एंट्री के समय स्वतः दर भरने के लिए"
     override val defaultCultivatorRate = "कल्टीवेटर दर (₹/बीघा)"
     override val defaultRotavatorRate = "रोटावेटर दर (₹/बीघा)"
@@ -1615,6 +1809,103 @@ object HindiStrings : TranslationStrings {
     override val startUsingApp = "शुरू करें"
     override val changingLanguage = "भाषा बदली जा रही है..."
     override val pleaseWait = "कृपया प्रतीक्षा करें"
+
+    // AI Voice Entry
+    override val voiceEntryTitle = "AI आवाज़ एंट्री"
+    override val voiceListening = "सुन रहे हैं..."
+    override val voiceTapToSpeak = "बोलने के लिए माइक दबाएं"
+    override val voiceTapToStop = "बोलना पूरा हुआ"
+    override val voiceAnalyzing = "AI आपकी बात समझ रहा है..."
+    override val voiceOfflineTitle = "इंटरनेट उपलब्ध नहीं है"
+    override val voiceOfflineDesc = "AI आवाज़ एंट्री के लिए इंटरनेट ज़रूरी है। आप अभी भी नीचे 'जोड़ें' से ऑफ़लाइन एंट्री कर सकते हैं।"
+    override val voiceOpenManualAdd = "मैन्युअल एंट्री खोलें"
+    override val voicePermissionTitle = "माइक्रोफ़ोन की अनुमति चाहिए"
+    override val voicePermissionDesc = "बोलकर किसान या ट्रैक्टर का काम जोड़ने के लिए कृपया माइक्रोफ़ोन की अनुमति दें।"
+    override val voiceGrantPermission = "माइक्रोफ़ोन अनुमति दें"
+    override val voiceTypeInstead = "या लिखकर जोड़ें"
+    override val voiceTypeCommandHint = "उदा. राम किसान जोड़ो गांव भारत मोबाइल 1234567890"
+    override val voiceParseCommand = "AI से समझें"
+    override val voiceTryExamples = "ऐसे बोलकर देखें:"
+    override val voiceExampleFarmer = "\"राम किसान जोड़ो, गांव भारत, मोबाइल 1234567890\""
+    override val voiceExampleWork = "\"राम का 3 बीघा रोटावेटर 800 के रेट से जोड़ दो\""
+    override val voiceSpeakAgain = "फिर से बोलें"
+    override val voiceHeardLabel = "आपने कहा"
+    override val voicePreviewFarmerTitle = "नए किसान की पुष्टि करें"
+    override val voicePreviewWorkTitle = "काम के रिकॉर्ड की पुष्टि करें"
+    override val voiceExistingFarmerMatched = "मौजूदा किसान मिल गया"
+    override val voiceNewFarmerWillBeCreated = "नया किसान बनाया जाएगा"
+    override val voiceNewFarmerBadgeDesc = "यह किसान आपकी सूची में नहीं है। सहेजने पर पहले नया किसान बनेगा और फिर काम दर्ज होगा।"
+    override val voiceSaveFarmerBtn = "किसान सहेजें"
+    override val voiceSaveWorkBtn = "काम सहेजें"
+    override val voiceCreateFarmerAndSaveWorkBtn = "किसान बनाएं और काम सहेजें"
+    override val voiceSavedFarmerSuccess = "आवाज़ से किसान सफलतापूर्वक जुड़ गया!"
+    override val voiceSavedWorkSuccess = "आवाज़ से काम सफलतापूर्वक दर्ज हो गया!"
+    override val voiceCreatedFarmerAndSavedWorkSuccess = "नया किसान बना और काम भी दर्ज हो गया!"
+    override val voiceErrorNoSpeech = "कोई आवाज़ सुनाई नहीं दी। कृपया माइक दबाकर साफ़ बोलें।"
+    override val voiceErrorMicUnavailable = "इस फ़ोन में वॉइस रिकॉग्निशन उपलब्ध नहीं है। आप नीचे लिखकर भी AI एंट्री कर सकते हैं।"
+    override val voiceErrorTimeout = "AI का जवाब आने में समय लग गया। कृपया इंटरनेट जांचें और फिर प्रयास करें।"
+    override val voiceErrorGeneric = "आवाज़ समझ नहीं आई। कृपया फिर से प्रयास करें।"
+    override val voiceEditAndRetry = "टेक्स्ट सुधारें और फिर प्रयास करें"
+    override val voiceMicContentDesc = "AI आवाज़ एंट्री माइक्रोफ़ोन"
+    override val voiceSpeechLangAuto = "ऑटो"
+    override val voiceAreaBighaLabel = "रकबा / मात्रा"
+    override val voiceRatePerUnitLabel = "दर (₹)"
+    override val voiceCalculatedTotalLabel = "कुल राशि"
+    override val voiceValidationNameRequired = "कृपया किसान का नाम दर्ज करें"
+    override val voiceValidationWorkInvalid = "कृपया सही तारीख, किसान और राशि (रकबा व दर) दर्ज करें"
+    override val voiceExampleSummary = "\"इस महीने मेरी कुल कमाई कितनी हुई?\""
+    override val voiceAssistantReplyBadge = "AI रिपोर्ट व उत्तर"
+    override val voiceDoneBtn = "ठीक है"
+    override val voiceSuggestedFollowUps = "आगे यह भी पूछें:"
+    override val voiceMandatoryCheckTitle = "सहेजने से पहले ज़रूरी जानकारी पूरी करें"
+    override val voiceWorkDateLabel = "काम की तारीख"
+    override val voiceTodayLabel = "आज"
+    override val voicePreviewUpdateFarmerTitle = "किसान अपडेट की पुष्टि करें"
+    override val voiceUpdateFarmerBtn = "किसान अपडेट करें"
+    override val voiceUpdatedFarmerSuccess = "AI से किसान की जानकारी अपडेट हो गई!"
+    override val voicePreviewPaymentTitle = "प्राप्त भुगतान की पुष्टि करें"
+    override val voiceSavePaymentBtn = "भुगतान सहेजें"
+    override val voiceCreateFarmerAndSavePaymentBtn = "किसान बनाएं और भुगतान सहेजें"
+    override val voiceSavedPaymentSuccess = "AI से भुगतान सफलतापूर्वक दर्ज हो गया!"
+    override val voicePreviewExpenseTitle = "खर्च रिकॉर्ड की पुष्टि करें"
+    override val voiceSaveExpenseBtn = "खर्च सहेजें"
+    override val voiceSavedExpenseSuccess = "AI से खर्च सफलतापूर्वक दर्ज हो गया!"
+    override val voiceRecordDateLabel = "तारीख"
+    override val voiceExampleHinglish = "\"Is mahine ka total earning aur profit batao\""
+
+    // Dynamic Tools & Rates
+    override val toolsSectionTitle = "टूल्स (Tools)"
+    override val toolsSectionSubtitle = "अपने ट्रैक्टर टूल्स जोड़ें"
+    override val addToolBtn = "टूल जोड़ें"
+    override val editToolTitle = "टूल बदलें"
+    override val addNewToolTitle = "नया टूल जोड़ें"
+    override val toolNameLabel = "टूल का नाम"
+    override val toolNamePlaceholder = "उदा. कल्टीवेटर, रोटावेटर, लेज़र लेवलर"
+    override val toolDefaultRateLabel = "डिफ़ॉल्ट रेट (₹, वैकल्पिक)"
+    override val toolBillingTypeLabel = "बिलिंग तरीका"
+    override val toolBillingAreaShort = "रकबा अनुसार (बीघा)"
+    override val toolBillingFixedShort = "निश्चित राशि"
+    override val noToolsAddedTitle = "अभी कोई टूल नहीं जोड़ा गया"
+    override val noToolsAddedDesc = "यहाँ अपने ट्रैक्टर टूल्स जोड़ें। केवल आपके जोड़े हुए टूल्स ही काम और रेट्स में दिखेंगे।"
+    override val noToolsForRatesDesc = "अभी कोई टूल नहीं जुड़ा है। रेट सेट करने के लिए ऊपर 'टूल्स' सेक्शन में अपने टूल्स जोड़ें।"
+    override val noToolsForWorkWarning = "अभी कोई टूल नहीं जुड़ा है। पहले सेटिंग्स → टूल्स में टूल जोड़ें या नीचे बटन से अभी जोड़ें।"
+    override val toolLimitReachedMsg = "अधिकतम 100 टूल्स की सीमा पूरी हो चुकी है।"
+    override val toolAlreadyExistsMsg = "इस नाम का टूल पहले से मौजूद है।"
+    override val toolNameRequiredMsg = "कृपया टूल का नाम दर्ज करें।"
+    override val toolSavedSuccess = "टूल सफलतापूर्वक जुड़ गया!"
+    override val toolUpdatedSuccess = "टूल सफलतापूर्वक अपडेट हो गया!"
+    override val toolDeletedSuccess = "टूल सफलतापूर्वक हट गया!"
+    override val deleteToolConfirmTitle = "टूल हटाएं?"
+    override val searchToolsPlaceholder = "टूल खोजें..."
+    override val ratesSectionTitle = "रेट्स (Rates)"
+    override val voicePreviewAddToolTitle = "नए टूल की पुष्टि करें"
+    override val voicePreviewUpdateToolTitle = "टूल अपडेट की पुष्टि करें"
+    override val voicePreviewDeleteToolTitle = "टूल हटाने की पुष्टि करें"
+    override val voiceSaveToolBtn = "टूल सहेजें"
+    override val voiceUpdateToolBtn = "टूल अपडेट करें"
+    override val voiceDeleteToolBtn = "टूल हटाएं"
+    override val voiceSmartSuggestionsTitle = "आपके लिए सुझाव:"
+    override val selectToolPlaceholder = "टूल चुनें"
 
 }
 

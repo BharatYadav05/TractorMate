@@ -800,12 +800,14 @@ fun AddWorkEntryForm(viewModel: AppViewModel, onAddNewFarmer: () -> Unit = {}) {
     val currentLang = LocalAppLanguage.current
     val farmers by viewModel.farmersWithStats.collectAsState()
     val tractors by viewModel.rawTractors.collectAsState(initial = emptyList())
+    val userTools by viewModel.userTools.collectAsState()
 
     var selectedFarmerId by remember { mutableStateOf<Long?>(null) }
     var selectedFieldId by remember { mutableStateOf<Long?>(null) }
     var selectedTractorId by remember { mutableStateOf<Long?>(null) }
 
     var workType by remember { mutableStateOf("") }
+    var showQuickAddToolDialog by remember { mutableStateOf(false) }
     var bighaInput by remember { mutableStateOf("") }
     var bissaInput by remember { mutableStateOf("") }
     var rateInput by remember { mutableStateOf("") }
@@ -848,39 +850,46 @@ fun AddWorkEntryForm(viewModel: AppViewModel, onAddNewFarmer: () -> Unit = {}) {
         }
     }
 
-    LaunchedEffect(workType) {
-        if (workType.equals("Cultivator", ignoreCase = true)) {
-            val defRate = viewModel.getDefaultRateCultivator()
-            if (defRate > 0.0) {
-                rateInput = if (defRate % 1.0 == 0.0) {
-                    defRate.toInt().toString()
-                } else {
-                    String.format(Locale.getDefault(), "%.2f", defRate)
-                }
-            } else {
-                rateInput = ""
-            }
-        } else if (workType.equals("Rotavator", ignoreCase = true)) {
-            val defRate = viewModel.getDefaultRateRotavator()
-            if (defRate > 0.0) {
-                rateInput = if (defRate % 1.0 == 0.0) {
-                    defRate.toInt().toString()
-                } else {
-                    String.format(Locale.getDefault(), "%.2f", defRate)
-                }
-            } else {
-                rateInput = ""
-            }
-        } else {
+    val selectedTool = remember(workType, userTools) {
+        userTools.find { it.name.equals(workType, ignoreCase = true) }
+    }
+
+    LaunchedEffect(userTools) {
+        if (workType.isNotBlank() && userTools.none { it.name.equals(workType, ignoreCase = true) }) {
+            workType = ""
             rateInput = ""
+            trolleyAmountInput = ""
         }
     }
 
-    val isTrolleyOrThresher = workType.equals("Trolley (Mitti)", ignoreCase = true) || 
-                              workType.equals("Trolley (Gobar)", ignoreCase = true) || 
-                              workType.equals("Thresher", ignoreCase = true)
-    val isRoundApplicable = workType.equals("Rotavator", ignoreCase = true) || 
-                            workType.equals("Cultivator", ignoreCase = true)
+    LaunchedEffect(selectedTool?.id, selectedTool?.defaultRate, selectedTool?.billingType) {
+        val tool = selectedTool
+        if (tool == null) {
+            rateInput = ""
+            trolleyAmountInput = ""
+        } else {
+            val formattedDef = if (tool.defaultRate > 0.0) {
+                if (tool.defaultRate % 1.0 == 0.0) {
+                    tool.defaultRate.toLong().toString()
+                } else {
+                    String.format(Locale.US, "%.2f", tool.defaultRate)
+                }
+            } else {
+                ""
+            }
+            if (tool.isFixedBilling) {
+                selectedFieldId = null
+                rateInput = ""
+                trolleyAmountInput = formattedDef
+            } else {
+                trolleyAmountInput = ""
+                rateInput = formattedDef
+            }
+        }
+    }
+
+    val isFixedBillingTool = selectedTool?.isFixedBilling == true
+    val isAreaWiseTool = selectedTool != null && !selectedTool.isFixedBilling
 
     val currentRounds = when (roundOption) {
         "1" -> 1
@@ -889,16 +898,16 @@ fun AddWorkEntryForm(viewModel: AppViewModel, onAddNewFarmer: () -> Unit = {}) {
     }
 
     // Instant Interactive Amount Calculation
-    val computedAmount by remember(workType, bighaInput, bissaInput, rateInput, trolleyAmountInput, roundOption, customRoundsInput) {
+    val computedAmount by remember(workType, selectedTool, bighaInput, bissaInput, rateInput, trolleyAmountInput, roundOption, customRoundsInput) {
         derivedStateOf {
-            if (isTrolleyOrThresher) {
+            if (isFixedBillingTool) {
                 trolleyAmountInput.toDoubleOrNull() ?: 0.0
             } else {
                 val bigha = bighaInput.toDoubleOrNull() ?: 0.0
                 val bissa = bissaInput.toDoubleOrNull() ?: 0.0
                 val rate = rateInput.toDoubleOrNull() ?: 0.0
                 val base = (bigha + (bissa / 20.0)) * rate
-                if (isRoundApplicable) {
+                if (isAreaWiseTool) {
                     base * currentRounds
                 } else {
                     base
@@ -913,8 +922,6 @@ fun AddWorkEntryForm(viewModel: AppViewModel, onAddNewFarmer: () -> Unit = {}) {
     var farmExp by remember { mutableStateOf(false) }
     var fieldExp by remember { mutableStateOf(false) }
     var workTypeExp by remember { mutableStateOf(false) }
-
-    val workTypes = listOf("Rotavator", "Cultivator", "Trolley (Mitti)", "Trolley (Gobar)", "Thresher")
 
     Column(
         modifier = Modifier
@@ -1024,69 +1031,123 @@ fun AddWorkEntryForm(viewModel: AppViewModel, onAddNewFarmer: () -> Unit = {}) {
             }
 
             if (selectedFarmerId != null) {
-                // Work Type Selection with NO default selection
-                Box {
-                    val workBtnText = if (workType.isEmpty()) S.selectWorkTypePlaceholder else LocalizationManager.getWorkTypeDisplay(workType, currentLang)
-                    OutlinedButton(onClick = { workTypeExp = true }, modifier = Modifier.fillMaxWidth().height(56.dp).testTag("select_work_type_trigger")) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text(workBtnText, color = if (workType.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
-                            Icon(Icons.Default.ArrowDropDown, contentDescription = null)
+                if (userTools.isEmpty()) {
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth().testTag("no_tools_for_work_card")
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(
+                                text = S.noToolsForWorkWarning,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                fontSize = 13.sp
+                            )
+                            Button(
+                                onClick = { showQuickAddToolDialog = true },
+                                modifier = Modifier.fillMaxWidth().height(48.dp).testTag("work_quick_add_tool_btn"),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(S.addToolBtn, fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
-                    DropdownMenu(expanded = workTypeExp, onDismissRequest = { workTypeExp = false }) {
-                        workTypes.forEach { wt ->
-                            val localizedWt = LocalizationManager.getWorkTypeDisplay(wt, currentLang)
-                            DropdownMenuItem(text = { Text(localizedWt) }, onClick = {
-                                if (!wt.equals("Cultivator", ignoreCase = true) && !wt.equals("Rotavator", ignoreCase = true)) {
-                                    selectedFieldId = null
-                                }
-                                workType = wt
-                                workTypeExp = false
-                            })
-                        }
-                    }
-                }
-
-                // If work type is cultivator or rotavator then show select field
-                if (workType.equals("Cultivator", ignoreCase = true) || workType.equals("Rotavator", ignoreCase = true)) {
-                    val selectedFarmerFields = farmers.find { it.farmer.id == selectedFarmerId }?.fields ?: emptyList()
+                } else {
+                    // Dynamic Tool / Work Type Selection from user's configured Tools
                     Box {
-                        val buttonText = selectedFarmerFields.find { it.id == selectedFieldId }?.name ?: S.selectFieldOptional
-                        OutlinedButton(onClick = { fieldExp = true }, modifier = Modifier.fillMaxWidth().height(56.dp)) {
+                        val workBtnText = if (workType.isEmpty()) S.selectToolPlaceholder else LocalizationManager.getWorkTypeDisplay(workType, currentLang)
+                        OutlinedButton(
+                            onClick = { workTypeExp = true },
+                            modifier = Modifier.fillMaxWidth().height(56.dp).testTag("select_work_type_trigger")
+                        ) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Text(buttonText)
+                                Text(workBtnText, color = if (workType.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
                                 Icon(Icons.Default.ArrowDropDown, contentDescription = null)
                             }
                         }
-                        DropdownMenu(expanded = fieldExp, onDismissRequest = { fieldExp = false }) {
-                            DropdownMenuItem(text = { Text(S.noneOption) }, onClick = { selectedFieldId = null; fieldExp = false })
-                            selectedFarmerFields.forEach { fld ->
-                                val displayArea = formatArea(fld.area, fld.unit)
-                                DropdownMenuItem(text = { Text("${fld.name} ($displayArea)") }, onClick = {
-                                    selectedFieldId = fld.id
-                                    val bVal = fld.area.toInt()
-                                    val bisVal = Math.round((fld.area - bVal) * 20.0).toInt()
-                                    bighaInput = bVal.toString()
-                                    bissaInput = if (bisVal > 0) bisVal.toString() else "0"
-                                    fieldExp = false
-                                })
+                        DropdownMenu(expanded = workTypeExp, onDismissRequest = { workTypeExp = false }) {
+                            userTools.forEach { tool ->
+                                val localizedName = LocalizationManager.getWorkTypeDisplay(tool.name, currentLang)
+                                val rateSuffix = if (tool.defaultRate > 0.0) {
+                                    val r = if (tool.defaultRate % 1.0 == 0.0) tool.defaultRate.toLong().toString() else tool.defaultRate.toString()
+                                    if (tool.isFixedBilling) " • ₹$r" else " • ₹$r/${S.bigha}"
+                                } else ""
+                                DropdownMenuItem(
+                                    text = {
+                                        Column {
+                                            Text(localizedName, fontWeight = FontWeight.Medium)
+                                            Text(
+                                                text = (if (tool.isFixedBilling) S.toolBillingFixedShort else S.toolBillingAreaShort) + rateSuffix,
+                                                fontSize = 11.sp,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    },
+                                    onClick = {
+                                        if (tool.isFixedBilling) {
+                                            selectedFieldId = null
+                                        }
+                                        workType = tool.name
+                                        workTypeExp = false
+                                    }
+                                )
                             }
-                            HorizontalDivider()
-                            DropdownMenuItem(
-                                text = { Text(S.addNewFieldBtn, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold) },
-                                onClick = {
-                                    fieldExp = false
-                                    showQuickAddField = true
+                            if (userTools.size < com.example.data.MAX_USER_TOOLS) {
+                                HorizontalDivider()
+                                DropdownMenuItem(
+                                    text = { Text("+ ${S.addToolBtn}", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold) },
+                                    onClick = {
+                                        workTypeExp = false
+                                        showQuickAddToolDialog = true
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    // Show field selector for Area-wise tools
+                    if (isAreaWiseTool) {
+                        val selectedFarmerFields = farmers.find { it.farmer.id == selectedFarmerId }?.fields ?: emptyList()
+                        Box {
+                            val buttonText = selectedFarmerFields.find { it.id == selectedFieldId }?.name ?: S.selectFieldOptional
+                            OutlinedButton(onClick = { fieldExp = true }, modifier = Modifier.fillMaxWidth().height(56.dp)) {
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Text(buttonText)
+                                    Icon(Icons.Default.ArrowDropDown, contentDescription = null)
                                 }
-                            )
+                            }
+                            DropdownMenu(expanded = fieldExp, onDismissRequest = { fieldExp = false }) {
+                                DropdownMenuItem(text = { Text(S.noneOption) }, onClick = { selectedFieldId = null; fieldExp = false })
+                                selectedFarmerFields.forEach { fld ->
+                                    val displayArea = formatArea(fld.area, fld.unit)
+                                    DropdownMenuItem(text = { Text("${fld.name} ($displayArea)") }, onClick = {
+                                        selectedFieldId = fld.id
+                                        val bVal = fld.area.toInt()
+                                        val bisVal = Math.round((fld.area - bVal) * 20.0).toInt()
+                                        bighaInput = bVal.toString()
+                                        bissaInput = if (bisVal > 0) bisVal.toString() else "0"
+                                        fieldExp = false
+                                    })
+                                }
+                                HorizontalDivider()
+                                DropdownMenuItem(
+                                    text = { Text(S.addNewFieldBtn, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold) },
+                                    onClick = {
+                                        fieldExp = false
+                                        showQuickAddField = true
+                                    }
+                                )
+                            }
                         }
                     }
                 }
             }
 
-            // Only show other inputs when a work type is selected
-            if (selectedFarmerId != null && workType.isNotEmpty()) {
-                if (isTrolleyOrThresher) {
+            // Only show other inputs when a tool/work type is selected
+            if (selectedFarmerId != null && workType.isNotEmpty() && selectedTool != null) {
+                if (isFixedBillingTool) {
                     OutlinedTextField(
                         value = trolleyAmountInput,
                         onValueChange = { trolleyAmountInput = filterDecimal(it) },
@@ -1135,8 +1196,8 @@ fun AddWorkEntryForm(viewModel: AppViewModel, onAddNewFarmer: () -> Unit = {}) {
                     }
                 }
 
-                // Rounds option for Rotavator or Cultivator
-                if (isRoundApplicable) {
+                // Rounds option for Area-wise tools
+                if (isAreaWiseTool) {
                     val roundsFocusRequester = remember { FocusRequester() }
 
                     LaunchedEffect(roundOption) {
@@ -1236,8 +1297,8 @@ fun AddWorkEntryForm(viewModel: AppViewModel, onAddNewFarmer: () -> Unit = {}) {
                     }
                 }
 
-                // Display Interactive Calculation (only shown for non-manual amount work types)
-                if (!isTrolleyOrThresher) {
+                // Display Interactive Calculation (only shown for Area-wise tools)
+                if (!isFixedBillingTool) {
                     Card(
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
                         modifier = Modifier.fillMaxWidth()
@@ -1259,7 +1320,7 @@ fun AddWorkEntryForm(viewModel: AppViewModel, onAddNewFarmer: () -> Unit = {}) {
                         val finalRate: Double
                         val finalNotes: String
 
-                        if (isTrolleyOrThresher) {
+                        if (isFixedBillingTool) {
                             val amt = trolleyAmountInput.toDoubleOrNull() ?: 0.0
                             if (amt <= 0) {
                                 Toast.makeText(context, S.amountRequiredGreaterThanZero, Toast.LENGTH_SHORT).show()
@@ -1279,7 +1340,7 @@ fun AddWorkEntryForm(viewModel: AppViewModel, onAddNewFarmer: () -> Unit = {}) {
                                 return@Button
                             }
 
-                            if (isRoundApplicable) {
+                            if (isAreaWiseTool) {
                                 finalArea = baseArea * currentRounds
                                 finalRate = dRate
                                 finalNotes = if (currentRounds > 1) {
@@ -1326,6 +1387,21 @@ fun AddWorkEntryForm(viewModel: AppViewModel, onAddNewFarmer: () -> Unit = {}) {
                 }
             }
         }
+    }
+
+    if (showQuickAddToolDialog) {
+        com.example.ui.components.AddEditToolDialog(
+            initialTool = null,
+            onDismiss = { showQuickAddToolDialog = false },
+            onConfirm = { name, rate, billing ->
+                val error = viewModel.addUserTool(name = name, defaultRate = rate, billingType = billing)
+                if (error == null) {
+                    workType = name.trim()
+                    Toast.makeText(context, S.toolSavedSuccess, Toast.LENGTH_SHORT).show()
+                }
+                error
+            }
+        )
     }
 
     if (showQuickAddField && selectedFarmerId != null) {

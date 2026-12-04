@@ -55,5 +55,15 @@ class ExampleUnitTest {
     assertEquals("Cash", cashEn)
     assertEquals("नकद (Cash)", cashHi)
   }
+
+  @Test
+  fun `verify voice phone cleaning and localized voice strings`() {
+    assertEquals("1234567890", com.example.services.ai.VoiceAiParser.cleanPhoneNumber("+91 12345-67890"))
+    assertEquals("9876543210", com.example.services.ai.VoiceAiParser.cleanPhoneNumber("09876543210"))
+    val en = LocalizationManager.getStrings(AppLanguage.ENGLISH)
+    val hi = LocalizationManager.getStrings(AppLanguage.HINDI)
+    assertEquals("AI Voice Entry", en.voiceEntryTitle)
+    assertEquals("AI आवाज़ एंट्री", hi.voiceEntryTitle)
+  }
 }
 

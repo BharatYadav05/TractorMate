@@ -34,8 +34,13 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.navigation.NavController
 import com.example.data.Tractor
+import com.example.data.TractorTool
+import com.example.ui.components.AddEditToolDialog
 import com.example.ui.components.AuthDialogMode
+import com.example.ui.components.DeleteToolConfirmDialog
+import com.example.ui.components.DynamicDefaultRatesCard
 import com.example.ui.components.FirebaseAuthDialog
+import com.example.ui.components.ToolsSettingsCard
 import com.example.ui.viewmodel.AppViewModel
 import com.example.utils.*
 import com.google.android.gms.auth.api.signin.GoogleSignIn
@@ -57,21 +62,10 @@ fun SettingsScreen(viewModel: AppViewModel, rootNavController: NavController) {
     val context = LocalContext.current
 
     val prefTrigger by viewModel.preferencesUpdatedTrigger.collectAsState()
-
-    var defaultCultivatorInput by remember(prefTrigger) {
-        val rate = viewModel.getDefaultRateCultivator()
-        val str = if (rate > 0) {
-            if (rate % 1.0 == 0.0) rate.toInt().toString() else rate.toString()
-        } else ""
-        mutableStateOf(str)
-    }
-    var defaultRotavatorInput by remember(prefTrigger) {
-        val rate = viewModel.getDefaultRateRotavator()
-        val str = if (rate > 0) {
-            if (rate % 1.0 == 0.0) rate.toInt().toString() else rate.toString()
-        } else ""
-        mutableStateOf(str)
-    }
+    val userTools by viewModel.userTools.collectAsState()
+    var showAddToolDialog by remember { mutableStateOf(false) }
+    var toolToEdit by remember { mutableStateOf<TractorTool?>(null) }
+    var toolToDelete by remember { mutableStateOf<TractorTool?>(null) }
 
     val isFirebaseConnected by viewModel.isFirebaseConnected.collectAsState()
     val firebaseUserEmail by viewModel.firebaseUserEmail.collectAsState()
@@ -100,6 +94,46 @@ fun SettingsScreen(viewModel: AppViewModel, rootNavController: NavController) {
         } else {
             action()
         }
+    }
+
+    if (showAddToolDialog || toolToEdit != null) {
+        val editing = toolToEdit
+        AddEditToolDialog(
+            initialTool = editing,
+            onDismiss = {
+                showAddToolDialog = false
+                toolToEdit = null
+            },
+            onConfirm = { name, rate, billing ->
+                val error = if (editing == null) {
+                    viewModel.addUserTool(name = name, defaultRate = rate, billingType = billing)
+                } else {
+                    viewModel.updateUserTool(toolId = editing.id, name = name, defaultRate = rate, billingType = billing)
+                }
+                if (error == null) {
+                    Toast.makeText(
+                        context,
+                        if (editing == null) S.toolSavedSuccess else S.toolUpdatedSuccess,
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+                error
+            }
+        )
+    }
+
+    if (toolToDelete != null) {
+        val targetTool = toolToDelete!!
+        DeleteToolConfirmDialog(
+            tool = targetTool,
+            onDismiss = { toolToDelete = null },
+            onConfirmDelete = {
+                runWithPinCheck {
+                    viewModel.deleteUserTool(targetTool.id)
+                    Toast.makeText(context, S.toolDeletedSuccess, Toast.LENGTH_SHORT).show()
+                }
+            }
+        )
     }
 
     if (showAccountConflictDialogForEmail != null) {
@@ -605,78 +639,28 @@ fun SettingsScreen(viewModel: AppViewModel, rootNavController: NavController) {
                 }
             }
 
-            // Default Rates per Bigha block
+            // Custom Tractor Tools (up to 100 user-defined tools)
             item {
-                var ratesExpanded by remember { mutableStateOf(false) }
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-                ) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { ratesExpanded = !ratesExpanded },
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.Settings, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("Default Rates", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                            }
-                            Icon(
-                                imageVector = if (ratesExpanded) Icons.Default.ArrowDropUp else Icons.Default.ArrowDropDown,
-                                contentDescription = "Toggle Rates View",
-                                tint = MaterialTheme.colorScheme.primary
-                            )
+                ToolsSettingsCard(
+                    userTools = userTools,
+                    onAddToolClick = { showAddToolDialog = true },
+                    onEditToolClick = { tool -> toolToEdit = tool },
+                    onDeleteToolClick = { tool -> toolToDelete = tool }
+                )
+            }
+
+            // Dynamic Default Rates for all user-added tools
+            item {
+                DynamicDefaultRatesCard(
+                    userTools = userTools,
+                    onSaveRates = { ratesByToolId ->
+                        runWithPinCheck {
+                            viewModel.updateUserToolRatesBatch(ratesByToolId)
+                            Toast.makeText(context, S.defaultRatesSavedSuccess, Toast.LENGTH_SHORT).show()
                         }
-                        
-                        if (ratesExpanded) {
-                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                OutlinedTextField(
-                                    value = defaultCultivatorInput,
-                                    onValueChange = { defaultCultivatorInput = filterDecimal(it) },
-                                    label = { Text("Cultivator") },
-                                    placeholder = { Text("₹/Bigha") },
-                                    textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp),
-                                    modifier = Modifier.weight(1f).height(72.dp).testTag("setting_cultivator_rate"),
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                    singleLine = true
-                                )
-                                
-                                OutlinedTextField(
-                                    value = defaultRotavatorInput,
-                                    onValueChange = { defaultRotavatorInput = filterDecimal(it) },
-                                    label = { Text("Rotavator") },
-                                    placeholder = { Text("₹/Bigha") },
-                                    textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp),
-                                    modifier = Modifier.weight(1f).height(72.dp).testTag("setting_rotavator_rate"),
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                    singleLine = true
-                                )
-                            }
-                            
-                            Button(
-                                onClick = {
-                                    runWithPinCheck {
-                                        val cultVal = defaultCultivatorInput.toDoubleOrNull() ?: 0.0
-                                        val rotVal = defaultRotavatorInput.toDoubleOrNull() ?: 0.0
-                                        viewModel.setDefaultRateCultivator(cultVal)
-                                        viewModel.setDefaultRateRotavator(rotVal)
-                                        Toast.makeText(context, "Default rates saved successfully!", Toast.LENGTH_SHORT).show()
-                                        ratesExpanded = false
-                                    }
-                                },
-                                modifier = Modifier.fillMaxWidth().height(48.dp).testTag("save_default_rates_btn")
-                            ) {
-                                Text("Save Rates", fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
-                }
+                    },
+                    onAddToolShortcut = { showAddToolDialog = true }
+                )
             }
 
             // Owner Name Settings block

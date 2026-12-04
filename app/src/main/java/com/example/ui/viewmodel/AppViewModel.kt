@@ -15,6 +15,24 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import java.io.File
 import androidx.sqlite.db.SimpleSQLiteQuery
+import android.util.Log
+import com.example.services.ai.VoiceAiParser
+import com.example.services.ai.VoiceBusinessSnapshot
+import com.example.services.ai.VoiceEntryUiState
+import com.example.services.ai.VoiceExpenseDraft
+import com.example.services.ai.VoiceFarmerDraft
+import com.example.services.ai.VoiceLanguageStyle
+import com.example.services.ai.VoiceParseOutcome
+import com.example.services.ai.VoicePaymentDraft
+import com.example.services.ai.VoiceRecordValidator
+import com.example.services.ai.VoiceSuggestionEngine
+import com.example.services.ai.VoiceToolAction
+import com.example.services.ai.VoiceToolDraft
+import com.example.services.ai.VoiceUpdateFarmerDraft
+import com.example.services.ai.VoiceValidationResult
+import com.example.services.ai.VoiceWorkDraft
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -181,6 +199,130 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun setDefaultRateRotavator(rate: Double) {
         prefs.edit().putFloat("default_rate_rotavator", rate.toFloat()).apply()
         setDatabaseChangedToday(true)
+    }
+
+    private val _userTools = MutableStateFlow(
+        TractorTool.deserializeList(prefs.getString("user_tools_json", null))
+    )
+    val userTools: StateFlow<List<TractorTool>> = _userTools.asStateFlow()
+
+    private val _preferredVoiceLanguageStyle = MutableStateFlow(
+        VoiceLanguageStyle.fromStored(
+            prefs.getString("voice_language_style", null),
+            getSavedLanguage()
+        )
+    )
+    val preferredVoiceLanguageStyle: StateFlow<VoiceLanguageStyle> = _preferredVoiceLanguageStyle.asStateFlow()
+
+    private fun persistUserTools(tools: List<TractorTool>, syncNow: Boolean = true) {
+        val capped = tools.take(MAX_USER_TOOLS)
+        _userTools.value = capped
+        prefs.edit().putString("user_tools_json", TractorTool.serializeList(capped)).apply()
+        setDatabaseChangedToday(true)
+        if (syncNow) {
+            triggerSync()
+        }
+    }
+
+    /**
+     * Adds a new custom tractor tool (up to [MAX_USER_TOOLS]).
+     * Returns null on success, or a localized error message if validation fails.
+     */
+    fun addUserTool(
+        name: String,
+        defaultRate: Double = 0.0,
+        billingType: String = TractorTool.BILLING_AREA
+    ): String? {
+        val S = getStrings()
+        val trimmed = name.trim()
+        if (trimmed.isBlank()) return S.toolNameRequiredMsg
+        val current = _userTools.value
+        if (current.any { it.name.equals(trimmed, ignoreCase = true) }) {
+            return S.toolAlreadyExistsMsg
+        }
+        if (current.size >= MAX_USER_TOOLS) {
+            return S.toolLimitReachedMsg
+        }
+        val newTool = TractorTool(
+            id = UUID.randomUUID().toString(),
+            name = trimmed,
+            defaultRate = defaultRate.coerceAtLeast(0.0),
+            billingType = TractorTool.normalizeBillingType(billingType)
+        )
+        persistUserTools(current + newTool)
+        addLog("Added custom tool: ${newTool.name} (rate=₹${newTool.defaultRate}, billing=${newTool.billingType})")
+        return null
+    }
+
+    /**
+     * Updates an existing custom tractor tool by [toolId].
+     * Returns null on success, or a localized error message if validation fails.
+     */
+    fun updateUserTool(
+        toolId: String,
+        name: String,
+        defaultRate: Double,
+        billingType: String
+    ): String? {
+        val S = getStrings()
+        val trimmed = name.trim()
+        if (trimmed.isBlank()) return S.toolNameRequiredMsg
+        val current = _userTools.value.toMutableList()
+        val index = current.indexOfFirst { it.id == toolId }
+        if (index < 0) return S.toolNameRequiredMsg
+        val duplicate = current.any { it.id != toolId && it.name.equals(trimmed, ignoreCase = true) }
+        if (duplicate) return S.toolAlreadyExistsMsg
+        current[index] = current[index].copy(
+            name = trimmed,
+            defaultRate = defaultRate.coerceAtLeast(0.0),
+            billingType = TractorTool.normalizeBillingType(billingType)
+        )
+        persistUserTools(current)
+        addLog("Updated custom tool: $trimmed (rate=₹${defaultRate.coerceAtLeast(0.0)}, billing=${TractorTool.normalizeBillingType(billingType)})")
+        return null
+    }
+
+    /**
+     * Batch-updates default rates for user tools from Settings -> Default Rates.
+     */
+    fun updateUserToolRatesBatch(ratesByToolId: Map<String, Double>) {
+        if (ratesByToolId.isEmpty()) return
+        val updated = _userTools.value.map { tool ->
+            val newRate = ratesByToolId[tool.id]
+            if (newRate != null) {
+                tool.copy(defaultRate = newRate.coerceAtLeast(0.0))
+            } else {
+                tool
+            }
+        }
+        persistUserTools(updated)
+        addLog("Updated default rates for ${ratesByToolId.size} tools.")
+    }
+
+    fun addOrUpdateUserTool(tool: TractorTool) {
+        val current = _userTools.value.toMutableList()
+        val existingIndex = current.indexOfFirst {
+            it.id == tool.id || it.name.equals(tool.name.trim(), ignoreCase = true)
+        }
+        val cleanTool = tool.copy(
+            name = tool.name.trim(),
+            defaultRate = tool.defaultRate.coerceAtLeast(0.0),
+            billingType = TractorTool.normalizeBillingType(tool.billingType)
+        )
+        if (existingIndex >= 0) {
+            current[existingIndex] = cleanTool.copy(id = current[existingIndex].id)
+        } else if (current.size < MAX_USER_TOOLS) {
+            current.add(cleanTool)
+        }
+        persistUserTools(current)
+    }
+
+    fun deleteUserTool(toolIdOrName: String) {
+        val updated = _userTools.value.filterNot {
+            it.id == toolIdOrName || it.name.equals(toolIdOrName.trim(), ignoreCase = true)
+        }
+        persistUserTools(updated)
+        addLog("Removed custom tool: $toolIdOrName")
     }
 
     suspend fun getRestoredTractorRegNo(): String = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -592,6 +734,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             "tractorName" to getTractorName(),
             "defaultRateCultivator" to getDefaultRateCultivator(),
             "defaultRateRotavator" to getDefaultRateRotavator(),
+            "userToolsJson" to TractorTool.serializeList(_userTools.value),
             "updatedAt" to System.currentTimeMillis()
         )
     }
@@ -601,6 +744,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         (map["tractorName"] as? String)?.takeIf { it.isNotBlank() }?.let { setTractorName(it) }
         (map["defaultRateCultivator"] as? Number)?.toDouble()?.let { setDefaultRateCultivator(it) }
         (map["defaultRateRotavator"] as? Number)?.toDouble()?.let { setDefaultRateRotavator(it) }
+        (map["userToolsJson"] as? String)?.let { json ->
+            val parsed = TractorTool.deserializeList(json)
+            if (parsed.isNotEmpty() || _userTools.value.isEmpty()) {
+                persistUserTools(parsed, syncNow = false)
+            }
+        }
     }
 
     // Splash to Login navigation routing
@@ -1860,5 +2009,803 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val digitGroups = (Math.log10(size.toDouble()) / Math.log10(1024.0)).toInt()
         val index = digitGroups.coerceIn(0, units.size - 1)
         return String.format(Locale.US, "%.1f %s", size / Math.pow(1024.0, index.toDouble()), units[index])
+    }
+
+    // ---------------- AI VOICE ENTRY (FARMERS & WORK RECORDS) ----------------
+
+    private val voiceAiParser by lazy { VoiceAiParser() }
+
+    private val _voiceUiState = MutableStateFlow<VoiceEntryUiState>(VoiceEntryUiState.Idle)
+    val voiceUiState: StateFlow<VoiceEntryUiState> = _voiceUiState.asStateFlow()
+
+    fun openVoiceEntry(hasAudioPermission: Boolean) {
+        if (!isNetworkOnline.value) {
+            _voiceUiState.value = VoiceEntryUiState.OfflineNotice
+        } else if (!hasAudioPermission) {
+            _voiceUiState.value = VoiceEntryUiState.PermissionDenied
+        } else {
+            _voiceUiState.value = VoiceEntryUiState.Listening()
+        }
+    }
+
+    fun startVoiceListeningState() {
+        if (!isNetworkOnline.value) {
+            _voiceUiState.value = VoiceEntryUiState.OfflineNotice
+        } else {
+            _voiceUiState.value = VoiceEntryUiState.Listening()
+        }
+    }
+
+    fun updateVoiceListening(partialText: String, rmsLevel: Float) {
+        val current = _voiceUiState.value
+        if (current is VoiceEntryUiState.Listening) {
+            _voiceUiState.value = current.copy(
+                partialText = partialText,
+                rmsLevel = rmsLevel
+            )
+        }
+    }
+
+    fun setVoiceError(message: String, transcript: String = "") {
+        _voiceUiState.value = VoiceEntryUiState.Error(message = message, transcript = transcript)
+    }
+
+    fun dismissVoiceEntry() {
+        _voiceUiState.value = VoiceEntryUiState.Idle
+    }
+
+    private suspend fun buildVoiceBusinessSnapshot(
+        existingFarmers: List<Farmer>,
+        activeTractors: List<Tractor>
+    ): VoiceBusinessSnapshot = kotlinx.coroutines.withContext(Dispatchers.IO) {
+        val workEntries = repository.getAllWorkEntriesRaw().filter { !it.isDeleted }
+        val payments = repository.getAllPaymentsRaw().filter { !it.isDeleted }
+        val expenses = repository.getAllExpensesRaw().filter { !it.isDeleted }
+
+        val now = Date()
+        val isoFormatter = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        val monthFormatter = SimpleDateFormat("MMMM yyyy", Locale.US)
+        val shortDateFormatter = SimpleDateFormat("dd MMM", Locale.US)
+
+        val todayStart = getStartOfToday()
+        val monthStart = getStartOfThisMonth()
+        val lastMonthCal = Calendar.getInstance().apply {
+            timeInMillis = monthStart
+            add(Calendar.MONTH, -1)
+        }
+        val lastMonthStart = lastMonthCal.timeInMillis
+
+        val todayWorks = workEntries.filter { it.date >= todayStart }
+        val thisMonthWorks = workEntries.filter { it.date >= monthStart }
+        val lastMonthWorks = workEntries.filter { it.date in lastMonthStart until monthStart }
+
+        val todayCollections = payments.filter { it.date >= todayStart }.sumOf { it.amount }
+        val thisMonthCollections = payments.filter { it.date >= monthStart }.sumOf { it.amount }
+        val lastMonthCollections = payments.filter { it.date in lastMonthStart until monthStart }.sumOf { it.amount }
+
+        val thisMonthExpensesList = expenses.filter { it.date >= monthStart }
+        val lastMonthExpenses = expenses.filter { it.date in lastMonthStart until monthStart }.sumOf { it.amount }
+
+        val farmerById = existingFarmers.associateBy { it.id }
+        val workByFarmer = workEntries.groupBy { it.farmerId }
+        val payByFarmer = payments.groupBy { it.farmerId }
+
+        val farmerDues = existingFarmers.map { farmer ->
+            val worked = workByFarmer[farmer.id].orEmpty().sumOf { it.amount }
+            val paid = payByFarmer[farmer.id].orEmpty().sumOf { it.amount }
+            val pending = worked - paid
+            Triple(farmer, pending, Pair(worked, paid))
+        }
+
+        val totalPending = farmerDues.sumOf { it.second.coerceAtLeast(0.0) }
+        val topPending = farmerDues
+            .filter { it.second > 0.0 }
+            .sortedByDescending { it.second }
+            .take(15)
+            .map { (farmer, pending, totals) ->
+                val villageSuffix = if (farmer.village.isNotBlank()) " (${farmer.village})" else ""
+                "${farmer.name}$villageSuffix: Pending ₹${String.format(Locale.US, "%.0f", pending)} (Work ₹${String.format(Locale.US, "%.0f", totals.first)}, Paid ₹${String.format(Locale.US, "%.0f", totals.second)})"
+            }
+
+        val workBreakdownMonth = thisMonthWorks
+            .groupBy { it.workType }
+            .mapValues { (_, list) -> Pair(list.size, list.sumOf { it.amount }) }
+
+        val expenseBreakdownMonth = thisMonthExpensesList
+            .groupBy { it.category }
+            .mapValues { (_, list) -> list.sumOf { it.amount } }
+
+        val expenseBreakdownAll = expenses
+            .groupBy { it.category }
+            .mapValues { (_, list) -> list.sumOf { it.amount } }
+
+        val allFarmersSummary = farmerDues
+            .take(60)
+            .map { (farmer, pending, totals) ->
+                val villagePart = if (farmer.village.isNotBlank()) ", ${farmer.village}" else ""
+                val phonePart = if (farmer.phone.isNotBlank()) ", Ph: ${farmer.phone}" else ""
+                "${farmer.name}$villagePart$phonePart -> Work ₹${String.format(Locale.US, "%.0f", totals.first)}, Paid ₹${String.format(Locale.US, "%.0f", totals.second)}, Pending ₹${String.format(Locale.US, "%.0f", pending)}"
+            }
+
+        val recentWorks = workEntries
+            .sortedByDescending { it.date }
+            .take(10)
+            .map { w ->
+                val fName = farmerById[w.farmerId]?.name ?: "Unknown"
+                "${shortDateFormatter.format(Date(w.date))}: $fName - ${w.workType} (${w.area} units) ₹${String.format(Locale.US, "%.0f", w.amount)}"
+            }
+
+        val recentPayments = payments
+            .sortedByDescending { it.date }
+            .take(10)
+            .map { p ->
+                val fName = farmerById[p.farmerId]?.name ?: "Unknown"
+                "${shortDateFormatter.format(Date(p.date))}: $fName paid ₹${String.format(Locale.US, "%.0f", p.amount)} (${p.paymentMethod})"
+            }
+
+        val recentExpenses = expenses
+            .sortedByDescending { it.date }
+            .take(10)
+            .map { e ->
+                val notePart = if (e.notes.isNotBlank()) " - ${e.notes}" else ""
+                "${shortDateFormatter.format(Date(e.date))}: ${e.category} ₹${String.format(Locale.US, "%.0f", e.amount)}$notePart"
+            }
+
+        VoiceBusinessSnapshot(
+            currentDateIso = isoFormatter.format(now),
+            currentMonthLabel = monthFormatter.format(now),
+            ownerName = getUserName(),
+            totalFarmersCount = existingFarmers.size,
+            todayWorkAmount = todayWorks.sumOf { it.amount },
+            todayWorkCount = todayWorks.size,
+            todayCollectionAmount = todayCollections,
+            thisMonthWorkAmount = thisMonthWorks.sumOf { it.amount },
+            thisMonthWorkCount = thisMonthWorks.size,
+            thisMonthCollectionAmount = thisMonthCollections,
+            thisMonthExpenseAmount = thisMonthExpensesList.sumOf { it.amount },
+            lastMonthWorkAmount = lastMonthWorks.sumOf { it.amount },
+            lastMonthCollectionAmount = lastMonthCollections,
+            lastMonthExpenseAmount = lastMonthExpenses,
+            allTimeWorkAmount = workEntries.sumOf { it.amount },
+            allTimeCollectionAmount = payments.sumOf { it.amount },
+            allTimeExpenseAmount = expenses.sumOf { it.amount },
+            totalPendingAmount = totalPending,
+            workBreakdownThisMonth = workBreakdownMonth,
+            expenseBreakdownThisMonth = expenseBreakdownMonth,
+            expenseBreakdownAllTime = expenseBreakdownAll,
+            topPendingFarmers = topPending,
+            allFarmersSummary = allFarmersSummary,
+            recentWorkSummary = recentWorks,
+            recentPaymentsSummary = recentPayments,
+            recentExpensesSummary = recentExpenses,
+            tractorsList = activeTractors.map { t ->
+                if (t.registrationNumber.isNotBlank()) "${t.name} (${t.registrationNumber})" else t.name
+            },
+            userToolsList = _userTools.value.map { t ->
+                val rateLabel = if (t.defaultRate > 0.0) "₹${t.defaultRate.toLong()}" else "no default rate"
+                "${t.name} ($rateLabel, ${t.billingType})"
+            }
+        )
+    }
+
+    fun parseVoiceCommand(transcript: String) {
+        val cleaned = transcript.trim()
+        val S = getStrings()
+        if (cleaned.isBlank()) {
+            _voiceUiState.value = VoiceEntryUiState.Error(S.voiceErrorNoSpeech)
+            return
+        }
+        if (!isNetworkOnline.value) {
+            _voiceUiState.value = VoiceEntryUiState.OfflineNotice
+            return
+        }
+
+        val detectedStyle = VoiceSuggestionEngine.detectLanguageStyle(cleaned, _preferredVoiceLanguageStyle.value)
+        if (detectedStyle != _preferredVoiceLanguageStyle.value) {
+            _preferredVoiceLanguageStyle.value = detectedStyle
+            prefs.edit().putString("voice_language_style", detectedStyle.name).apply()
+        }
+
+        viewModelScope.launch {
+            _voiceUiState.value = VoiceEntryUiState.Analyzing(cleaned)
+            try {
+                val existingFarmers = kotlinx.coroutines.withContext(Dispatchers.IO) {
+                    repository.getAllFarmersRaw().filter { !it.isDeleted }
+                }
+                val activeTractors = kotlinx.coroutines.withContext(Dispatchers.IO) {
+                    repository.getAllTractorsRaw().filter { !it.isDeleted }
+                }
+                val defaultTractorId = activeTractors.firstOrNull()?.id ?: 1L
+                val snapshot = buildVoiceBusinessSnapshot(existingFarmers, activeTractors)
+
+                val outcome = voiceAiParser.parseVoiceTranscript(
+                    transcript = cleaned,
+                    existingFarmers = existingFarmers,
+                    userTools = _userTools.value,
+                    defaultTractorId = defaultTractorId,
+                    appLanguage = _currentLanguage.value,
+                    businessSnapshot = snapshot
+                )
+
+                _voiceUiState.value = when (outcome) {
+                    is VoiceParseOutcome.FarmerParsed -> {
+                        val initialCheck = VoiceRecordValidator.validateFarmerForSave(
+                            draft = outcome.draft,
+                            appLanguage = _currentLanguage.value
+                        )
+                        VoiceEntryUiState.PreviewFarmer(
+                            draft = outcome.draft,
+                            originalTranscript = cleaned,
+                            validationError = (initialCheck as? VoiceValidationResult.Invalid)?.errorMessage
+                        )
+                    }
+                    is VoiceParseOutcome.UpdateFarmerParsed -> {
+                        val initialCheck = VoiceRecordValidator.validateUpdateFarmerForSave(
+                            draft = outcome.draft,
+                            appLanguage = _currentLanguage.value
+                        )
+                        VoiceEntryUiState.PreviewUpdateFarmer(
+                            draft = outcome.draft,
+                            originalTranscript = cleaned,
+                            validationError = (initialCheck as? VoiceValidationResult.Invalid)?.errorMessage
+                        )
+                    }
+                    is VoiceParseOutcome.WorkParsed -> {
+                        val initialCheck = VoiceRecordValidator.validateWorkForSave(
+                            draft = outcome.draft,
+                            appLanguage = _currentLanguage.value
+                        )
+                        VoiceEntryUiState.PreviewWork(
+                            draft = outcome.draft,
+                            originalTranscript = cleaned,
+                            validationError = (initialCheck as? VoiceValidationResult.Invalid)?.errorMessage
+                        )
+                    }
+                    is VoiceParseOutcome.PaymentParsed -> {
+                        val initialCheck = VoiceRecordValidator.validatePaymentForSave(
+                            draft = outcome.draft,
+                            appLanguage = _currentLanguage.value
+                        )
+                        VoiceEntryUiState.PreviewPayment(
+                            draft = outcome.draft,
+                            originalTranscript = cleaned,
+                            validationError = (initialCheck as? VoiceValidationResult.Invalid)?.errorMessage
+                        )
+                    }
+                    is VoiceParseOutcome.ExpenseParsed -> {
+                        val initialCheck = VoiceRecordValidator.validateExpenseForSave(
+                            draft = outcome.draft,
+                            appLanguage = _currentLanguage.value
+                        )
+                        VoiceEntryUiState.PreviewExpense(
+                            draft = outcome.draft,
+                            originalTranscript = cleaned,
+                            validationError = (initialCheck as? VoiceValidationResult.Invalid)?.errorMessage
+                        )
+                    }
+                    is VoiceParseOutcome.ToolParsed -> {
+                        val initialCheck = VoiceRecordValidator.validateToolForSave(
+                            draft = outcome.draft,
+                            existingToolNames = _userTools.value.map { it.name },
+                            appLanguage = _currentLanguage.value
+                        )
+                        VoiceEntryUiState.PreviewTool(
+                            draft = outcome.draft,
+                            originalTranscript = cleaned,
+                            validationError = (initialCheck as? VoiceValidationResult.Invalid)?.errorMessage
+                        )
+                    }
+                    is VoiceParseOutcome.QueryAnswered -> VoiceEntryUiState.AssistantReply(
+                        title = outcome.title,
+                        answer = outcome.answer,
+                        originalTranscript = cleaned,
+                        suggestedFollowUps = outcome.suggestedFollowUps
+                    )
+                    is VoiceParseOutcome.Unclear -> VoiceEntryUiState.Error(
+                        message = outcome.message,
+                        transcript = cleaned
+                    )
+                }
+            } catch (e: TimeoutCancellationException) {
+                Log.e("AppViewModel", "Voice AI parsing timed out", e)
+                _voiceUiState.value = VoiceEntryUiState.Error(
+                    message = S.voiceErrorTimeout,
+                    transcript = cleaned
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("AppViewModel", "Voice AI parsing failed", e)
+                _voiceUiState.value = VoiceEntryUiState.Error(
+                    message = e.localizedMessage?.takeIf { it.isNotBlank() } ?: S.voiceErrorGeneric,
+                    transcript = cleaned
+                )
+            }
+        }
+    }
+
+    fun confirmVoiceFarmer(
+        name: String,
+        village: String,
+        phone: String,
+        notes: String,
+        onSaved: (String) -> Unit
+    ) {
+        val S = getStrings()
+        val currentPreview = _voiceUiState.value as? VoiceEntryUiState.PreviewFarmer
+        val draft = VoiceFarmerDraft(
+            name = name.trim(),
+            village = village.trim(),
+            phone = VoiceAiParser.cleanPhoneNumber(phone),
+            notes = notes.trim(),
+            createdAt = currentPreview?.draft?.createdAt ?: System.currentTimeMillis()
+        )
+
+        // Mandatory pre-database validation step
+        val validation = VoiceRecordValidator.validateFarmerForSave(
+            draft = draft,
+            appLanguage = _currentLanguage.value
+        )
+        if (validation is VoiceValidationResult.Invalid) {
+            _voiceUiState.value = if (currentPreview != null) {
+                currentPreview.copy(draft = draft, validationError = validation.errorMessage)
+            } else {
+                VoiceEntryUiState.Error(validation.errorMessage)
+            }
+            return
+        }
+
+        viewModelScope.launch {
+            _voiceUiState.value = VoiceEntryUiState.Saving
+            _isCrudLoading.value = true
+            _crudLoadingMessage.value = S.voiceSaveFarmerBtn
+            try {
+                val farmer = Farmer(
+                    name = draft.name,
+                    phone = draft.phone,
+                    village = draft.village,
+                    notes = draft.notes,
+                    createdAt = draft.createdAt
+                )
+                val farmerId = repository.insertFarmer(farmer)
+                addLog("Voice AI: Saved new Farmer ${draft.name} (id=$farmerId).")
+
+                val uid = firebaseAuthService.userId ?: _firebaseUserId.value
+                if (uid.isNotBlank()) {
+                    try {
+                        firebaseFirestoreService.saveFarmer(uid, farmer.copy(id = farmerId))
+                    } catch (e: Exception) {
+                        Log.e("AppViewModel", "Firestore sync failed for voice farmer", e)
+                    }
+                }
+                triggerSync()
+                _voiceUiState.value = VoiceEntryUiState.Idle
+                onSaved(S.voiceSavedFarmerSuccess)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("AppViewModel", "Failed to save voice farmer", e)
+                _voiceUiState.value = VoiceEntryUiState.Error(
+                    message = e.localizedMessage ?: S.voiceErrorGeneric
+                )
+            } finally {
+                _isCrudLoading.value = false
+                _crudLoadingMessage.value = ""
+            }
+        }
+    }
+
+    fun confirmVoiceWork(
+        draft: VoiceWorkDraft,
+        onSaved: (String) -> Unit
+    ) {
+        val S = getStrings()
+        val currentPreview = _voiceUiState.value as? VoiceEntryUiState.PreviewWork
+        val sanitizedDraft = draft.copy(
+            farmerName = draft.farmerName.trim(),
+            farmerVillage = draft.farmerVillage.trim(),
+            farmerPhone = VoiceAiParser.cleanPhoneNumber(draft.farmerPhone),
+            workType = draft.workType.trim(),
+            notes = draft.notes.trim()
+        )
+
+        // Mandatory pre-database validation step (verifies date, customer, workType, amount > 0)
+        val validation = VoiceRecordValidator.validateWorkForSave(
+            draft = sanitizedDraft,
+            appLanguage = _currentLanguage.value
+        )
+        if (validation is VoiceValidationResult.Invalid) {
+            _voiceUiState.value = if (currentPreview != null) {
+                currentPreview.copy(draft = sanitizedDraft, validationError = validation.errorMessage)
+            } else {
+                VoiceEntryUiState.Error(validation.errorMessage)
+            }
+            return
+        }
+
+        viewModelScope.launch {
+            _voiceUiState.value = VoiceEntryUiState.Saving
+            _isCrudLoading.value = true
+            _crudLoadingMessage.value = if (sanitizedDraft.isNewFarmer) S.voiceCreateFarmerAndSaveWorkBtn else S.voiceSaveWorkBtn
+            try {
+                val uid = firebaseAuthService.userId ?: _firebaseUserId.value
+                var createdNewFarmer = false
+
+                val resolvedFarmerId = if (!sanitizedDraft.isNewFarmer && sanitizedDraft.matchedFarmerId != null && sanitizedDraft.matchedFarmerId > 0L) {
+                    sanitizedDraft.matchedFarmerId
+                } else {
+                    val newFarmer = Farmer(
+                        name = sanitizedDraft.farmerName,
+                        phone = sanitizedDraft.farmerPhone,
+                        village = sanitizedDraft.farmerVillage,
+                        notes = ""
+                    )
+                    val newId = repository.insertFarmer(newFarmer)
+                    createdNewFarmer = true
+                    addLog("Voice AI: Auto-created Farmer ${sanitizedDraft.farmerName} (id=$newId) for work entry.")
+                    if (uid.isNotBlank()) {
+                        try {
+                            firebaseFirestoreService.saveFarmer(uid, newFarmer.copy(id = newId))
+                        } catch (e: Exception) {
+                            Log.e("AppViewModel", "Firestore sync failed for auto-created voice farmer", e)
+                        }
+                    }
+                    newId
+                }
+
+                val activeTractors = kotlinx.coroutines.withContext(Dispatchers.IO) {
+                    repository.getAllTractorsRaw().filter { !it.isDeleted }
+                }
+                val resolvedTractorId = sanitizedDraft.tractorId.takeIf { id ->
+                    activeTractors.any { it.id == id }
+                } ?: activeTractors.firstOrNull()?.id ?: 1L
+
+                val amount = sanitizedDraft.computedAmount
+                val workEntry = WorkEntry(
+                    date = sanitizedDraft.date,
+                    farmerId = resolvedFarmerId,
+                    fieldId = null,
+                    workType = sanitizedDraft.workType,
+                    area = sanitizedDraft.area,
+                    rate = sanitizedDraft.rate,
+                    amount = amount,
+                    tractorId = resolvedTractorId,
+                    notes = sanitizedDraft.notes
+                )
+
+                // Final entity-level pre-DB-insert guard
+                val dbGuard = VoiceRecordValidator.validateWorkEntryBeforeDbInsert(
+                    entry = workEntry,
+                    customerName = sanitizedDraft.farmerName,
+                    appLanguage = _currentLanguage.value
+                )
+                if (dbGuard is VoiceValidationResult.Invalid) {
+                    _voiceUiState.value = if (currentPreview != null) {
+                        currentPreview.copy(draft = sanitizedDraft, validationError = dbGuard.errorMessage)
+                    } else {
+                        VoiceEntryUiState.Error(dbGuard.errorMessage)
+                    }
+                    return@launch
+                }
+
+                val entryId = repository.insertWorkEntry(workEntry)
+                addLog("Voice AI: Saved Work Entry ${sanitizedDraft.workType} for ${sanitizedDraft.farmerName}. Amount: ₹$amount.")
+                if (uid.isNotBlank()) {
+                    try {
+                        firebaseFirestoreService.saveWorkEntry(uid, workEntry.copy(id = entryId))
+                    } catch (e: Exception) {
+                        Log.e("AppViewModel", "Firestore sync failed for voice work entry", e)
+                    }
+                }
+                triggerSync()
+                _voiceUiState.value = VoiceEntryUiState.Idle
+                onSaved(
+                    if (createdNewFarmer) S.voiceCreatedFarmerAndSavedWorkSuccess
+                    else S.voiceSavedWorkSuccess
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("AppViewModel", "Failed to save voice work entry", e)
+                _voiceUiState.value = VoiceEntryUiState.Error(
+                    message = e.localizedMessage ?: S.voiceErrorGeneric
+                )
+            } finally {
+                _isCrudLoading.value = false
+                _crudLoadingMessage.value = ""
+            }
+        }
+    }
+
+    fun confirmVoiceUpdateFarmer(
+        draft: VoiceUpdateFarmerDraft,
+        onSaved: (String) -> Unit
+    ) {
+        val S = getStrings()
+        val currentPreview = _voiceUiState.value as? VoiceEntryUiState.PreviewUpdateFarmer
+        val sanitized = draft.copy(
+            name = draft.name.trim(),
+            village = draft.village.trim(),
+            phone = VoiceAiParser.cleanPhoneNumber(draft.phone),
+            notes = draft.notes.trim()
+        )
+        val validation = VoiceRecordValidator.validateUpdateFarmerForSave(sanitized, _currentLanguage.value)
+        if (validation is VoiceValidationResult.Invalid) {
+            _voiceUiState.value = if (currentPreview != null) {
+                currentPreview.copy(draft = sanitized, validationError = validation.errorMessage)
+            } else {
+                VoiceEntryUiState.Error(validation.errorMessage)
+            }
+            return
+        }
+
+        viewModelScope.launch {
+            _voiceUiState.value = VoiceEntryUiState.Saving
+            _isCrudLoading.value = true
+            _crudLoadingMessage.value = S.voiceUpdateFarmerBtn
+            try {
+                val existing = kotlinx.coroutines.withContext(Dispatchers.IO) {
+                    repository.getFarmerById(sanitized.farmerId)
+                }
+                if (existing == null) {
+                    _voiceUiState.value = VoiceEntryUiState.Error(S.noFarmerFound)
+                    return@launch
+                }
+                val updated = existing.copy(
+                    name = sanitized.name,
+                    village = sanitized.village,
+                    phone = sanitized.phone,
+                    notes = sanitized.notes,
+                    updatedAt = System.currentTimeMillis(),
+                    syncStatus = "UPDATED"
+                )
+                repository.updateFarmer(updated)
+                addLog("Voice AI: Updated Farmer ${updated.name} (id=${updated.id}).")
+                val uid = firebaseAuthService.userId ?: _firebaseUserId.value
+                if (uid.isNotBlank()) {
+                    try {
+                        firebaseFirestoreService.saveFarmer(uid, updated)
+                    } catch (e: Exception) {
+                        Log.e("AppViewModel", "Firestore sync failed for updated voice farmer", e)
+                    }
+                }
+                triggerSync()
+                _voiceUiState.value = VoiceEntryUiState.Idle
+                onSaved(S.voiceUpdatedFarmerSuccess)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("AppViewModel", "Failed to update voice farmer", e)
+                _voiceUiState.value = VoiceEntryUiState.Error(e.localizedMessage ?: S.voiceErrorGeneric)
+            } finally {
+                _isCrudLoading.value = false
+                _crudLoadingMessage.value = ""
+            }
+        }
+    }
+
+    fun confirmVoicePayment(
+        draft: VoicePaymentDraft,
+        onSaved: (String) -> Unit
+    ) {
+        val S = getStrings()
+        val currentPreview = _voiceUiState.value as? VoiceEntryUiState.PreviewPayment
+        val sanitized = draft.copy(
+            farmerName = draft.farmerName.trim(),
+            farmerVillage = draft.farmerVillage.trim(),
+            farmerPhone = VoiceAiParser.cleanPhoneNumber(draft.farmerPhone),
+            paymentMethod = VoiceAiParser.normalizePaymentMethod(draft.paymentMethod),
+            notes = draft.notes.trim()
+        )
+        val validation = VoiceRecordValidator.validatePaymentForSave(sanitized, _currentLanguage.value)
+        if (validation is VoiceValidationResult.Invalid) {
+            _voiceUiState.value = if (currentPreview != null) {
+                currentPreview.copy(draft = sanitized, validationError = validation.errorMessage)
+            } else {
+                VoiceEntryUiState.Error(validation.errorMessage)
+            }
+            return
+        }
+
+        viewModelScope.launch {
+            _voiceUiState.value = VoiceEntryUiState.Saving
+            _isCrudLoading.value = true
+            _crudLoadingMessage.value = S.voiceSavePaymentBtn
+            try {
+                val uid = firebaseAuthService.userId ?: _firebaseUserId.value
+                val resolvedFarmerId = if (!sanitized.isNewFarmer && sanitized.matchedFarmerId != null && sanitized.matchedFarmerId > 0L) {
+                    sanitized.matchedFarmerId
+                } else {
+                    val newFarmer = Farmer(
+                        name = sanitized.farmerName,
+                        phone = sanitized.farmerPhone,
+                        village = sanitized.farmerVillage,
+                        notes = ""
+                    )
+                    val newId = repository.insertFarmer(newFarmer)
+                    addLog("Voice AI: Auto-created Farmer ${sanitized.farmerName} (id=$newId) for payment entry.")
+                    if (uid.isNotBlank()) {
+                        try {
+                            firebaseFirestoreService.saveFarmer(uid, newFarmer.copy(id = newId))
+                        } catch (e: Exception) {
+                            Log.e("AppViewModel", "Firestore sync failed for auto-created voice farmer", e)
+                        }
+                    }
+                    newId
+                }
+
+                val payment = Payment(
+                    date = sanitized.date,
+                    farmerId = resolvedFarmerId,
+                    amount = sanitized.amount,
+                    paymentMethod = sanitized.paymentMethod,
+                    notes = sanitized.notes
+                )
+                val dbGuard = VoiceRecordValidator.validatePaymentEntryBeforeDbInsert(
+                    payment = payment,
+                    customerName = sanitized.farmerName,
+                    appLanguage = _currentLanguage.value
+                )
+                if (dbGuard is VoiceValidationResult.Invalid) {
+                    _voiceUiState.value = if (currentPreview != null) {
+                        currentPreview.copy(draft = sanitized, validationError = dbGuard.errorMessage)
+                    } else {
+                        VoiceEntryUiState.Error(dbGuard.errorMessage)
+                    }
+                    return@launch
+                }
+
+                val paymentId = repository.insertPayment(payment)
+                addLog("Voice AI: Saved Payment ₹${payment.amount} (${payment.paymentMethod}) from ${sanitized.farmerName}.")
+                if (uid.isNotBlank()) {
+                    try {
+                        firebaseFirestoreService.savePayment(uid, payment.copy(id = paymentId))
+                    } catch (e: Exception) {
+                        Log.e("AppViewModel", "Firestore sync failed for voice payment", e)
+                    }
+                }
+                triggerSync()
+                _voiceUiState.value = VoiceEntryUiState.Idle
+                onSaved(S.voiceSavedPaymentSuccess)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("AppViewModel", "Failed to save voice payment", e)
+                _voiceUiState.value = VoiceEntryUiState.Error(e.localizedMessage ?: S.voiceErrorGeneric)
+            } finally {
+                _isCrudLoading.value = false
+                _crudLoadingMessage.value = ""
+            }
+        }
+    }
+
+    fun confirmVoiceExpense(
+        draft: VoiceExpenseDraft,
+        onSaved: (String) -> Unit
+    ) {
+        val S = getStrings()
+        val currentPreview = _voiceUiState.value as? VoiceEntryUiState.PreviewExpense
+        val sanitized = draft.copy(
+            category = VoiceAiParser.normalizeExpenseCategory(draft.category),
+            notes = draft.notes.trim()
+        )
+        val validation = VoiceRecordValidator.validateExpenseForSave(sanitized, _currentLanguage.value)
+        if (validation is VoiceValidationResult.Invalid) {
+            _voiceUiState.value = if (currentPreview != null) {
+                currentPreview.copy(draft = sanitized, validationError = validation.errorMessage)
+            } else {
+                VoiceEntryUiState.Error(validation.errorMessage)
+            }
+            return
+        }
+
+        viewModelScope.launch {
+            _voiceUiState.value = VoiceEntryUiState.Saving
+            _isCrudLoading.value = true
+            _crudLoadingMessage.value = S.voiceSaveExpenseBtn
+            try {
+                val expense = Expense(
+                    date = sanitized.date,
+                    category = sanitized.category,
+                    amount = sanitized.amount,
+                    notes = sanitized.notes
+                )
+                val dbGuard = VoiceRecordValidator.validateExpenseEntryBeforeDbInsert(
+                    expense = expense,
+                    appLanguage = _currentLanguage.value
+                )
+                if (dbGuard is VoiceValidationResult.Invalid) {
+                    _voiceUiState.value = if (currentPreview != null) {
+                        currentPreview.copy(draft = sanitized, validationError = dbGuard.errorMessage)
+                    } else {
+                        VoiceEntryUiState.Error(dbGuard.errorMessage)
+                    }
+                    return@launch
+                }
+
+                val expId = repository.insertExpense(expense)
+                addLog("Voice AI: Saved Expense ₹${expense.amount} (${expense.category}).")
+                val uid = firebaseAuthService.userId ?: _firebaseUserId.value
+                if (uid.isNotBlank()) {
+                    try {
+                        firebaseFirestoreService.saveExpense(uid, expense.copy(id = expId))
+                    } catch (e: Exception) {
+                        Log.e("AppViewModel", "Firestore sync failed for voice expense", e)
+                    }
+                }
+                triggerSync()
+                _voiceUiState.value = VoiceEntryUiState.Idle
+                onSaved(S.voiceSavedExpenseSuccess)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("AppViewModel", "Failed to save voice expense", e)
+                _voiceUiState.value = VoiceEntryUiState.Error(e.localizedMessage ?: S.voiceErrorGeneric)
+            } finally {
+                _isCrudLoading.value = false
+                _crudLoadingMessage.value = ""
+            }
+        }
+    }
+
+    fun confirmVoiceTool(
+        draft: VoiceToolDraft,
+        onSaved: (String) -> Unit
+    ) {
+        val S = getStrings()
+        val currentPreview = _voiceUiState.value as? VoiceEntryUiState.PreviewTool
+        val sanitized = draft.copy(
+            name = draft.name.trim(),
+            defaultRate = draft.defaultRate.coerceAtLeast(0.0),
+            billingType = TractorTool.normalizeBillingType(draft.billingType)
+        )
+        val validation = VoiceRecordValidator.validateToolForSave(
+            draft = sanitized,
+            existingToolNames = _userTools.value.map { it.name },
+            appLanguage = _currentLanguage.value
+        )
+        if (validation is VoiceValidationResult.Invalid) {
+            _voiceUiState.value = if (currentPreview != null) {
+                currentPreview.copy(draft = sanitized, validationError = validation.errorMessage)
+            } else {
+                VoiceEntryUiState.Error(validation.errorMessage)
+            }
+            return
+        }
+
+        when (sanitized.action) {
+            VoiceToolAction.ADD -> {
+                addOrUpdateUserTool(
+                    TractorTool(
+                        id = sanitized.existingToolId ?: UUID.randomUUID().toString(),
+                        name = sanitized.name,
+                        defaultRate = sanitized.defaultRate,
+                        billingType = sanitized.billingType
+                    )
+                )
+                addLog("Voice AI: Added tool ${sanitized.name} (rate=₹${sanitized.defaultRate}, billing=${sanitized.billingType}).")
+                _voiceUiState.value = VoiceEntryUiState.Idle
+                onSaved(S.toolSavedSuccess)
+            }
+            VoiceToolAction.UPDATE -> {
+                addOrUpdateUserTool(
+                    TractorTool(
+                        id = sanitized.existingToolId ?: UUID.randomUUID().toString(),
+                        name = sanitized.name,
+                        defaultRate = sanitized.defaultRate,
+                        billingType = sanitized.billingType
+                    )
+                )
+                addLog("Voice AI: Updated tool ${sanitized.name} (rate=₹${sanitized.defaultRate}, billing=${sanitized.billingType}).")
+                _voiceUiState.value = VoiceEntryUiState.Idle
+                onSaved(S.toolUpdatedSuccess)
+            }
+            VoiceToolAction.DELETE -> {
+                deleteUserTool(sanitized.existingToolId ?: sanitized.name)
+                addLog("Voice AI: Removed tool ${sanitized.name}.")
+                _voiceUiState.value = VoiceEntryUiState.Idle
+                onSaved(S.toolDeletedSuccess)
+            }
+        }
     }
 }
